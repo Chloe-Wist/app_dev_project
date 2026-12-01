@@ -39,6 +39,9 @@ if (!isset($_SESSION['user_id'])) {
             if ($_SESSION['role'] == 'Owner' || $_SESSION['role'] == 'Admin') {
                 echo '<a href="UserManagement.php" class="card">User Management</a>';
             }
+            if ($_SESSION['role'] == 'Owner') {
+                echo '<a href="AreaManagement.php" class="card">Area Management</a>';
+            }
             ?>
         </div>
         <div class="tab" id="Scheduling">
