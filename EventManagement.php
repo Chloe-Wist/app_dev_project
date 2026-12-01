@@ -154,7 +154,7 @@ if ((isset($_GET['event_id']) || isset($_GET['new_event']))
         <!-- Managed By -->
         <?php 
         //  Facilitators cannot change the manager of the event
-        if ($_SESSION['role'] == "Facilitator") {
+        /*if ($_SESSION['role'] == "Facilitator") {
             echo "<p>Managed By</p>";
             if (isset($e)) {
                 echo "<p>".$e->manager_id['first_name']." ".$e->manager_id['last_name']."</p>";
@@ -190,7 +190,7 @@ if ((isset($_GET['event_id']) || isset($_GET['new_event']))
                 $possible_managers[] = ["manager_id" => $a['user_id'],
                                         "name" => $a['first_name'].' '.$a['last_name'],
                                         "area_matches" => true];
-            }
+            }*/
 
             // Get all other users
             $query = "SELECT user_id, first_name, last_name FROM users 
@@ -227,7 +227,7 @@ if ((isset($_GET['event_id']) || isset($_GET['new_event']))
                 ($p['area_matches']?"Area Matches":"No Matching Areas").')</option>');
             }
             echo '</select>';
-        } 
+        //} 
 
         ?>
         <!-- Location -->

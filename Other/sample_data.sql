@@ -1,38 +1,21 @@
--- Old ERD
--- INSERT INTO users (username, email, password_hash, role_id,
--- 	first_name, last_name, phone_number)
--- VALUES ('Al', 'user@hil.com', '1', 1, 'Alice', 'Greene', 2);
-
--- INSERT INTO users (username, email, password_hash, role_id,
--- 	first_name, last_name, phone_number)
--- VALUES ('Bob', 'bob@hil.com', '1', 2, 'Roberto', 'Rock', 2);
-
--- INSERT INTO users (username, email, password_hash, role_id,
--- 	first_name, last_name, phone_number)
--- VALUES ('Jennifer', 'jenn@hil.com', '1', 3, 'Jennifer', 'Brown', 2);
-
--- INSERT INTO users (username, email, password_hash, role_id,
--- 	first_name, last_name, phone_number)
--- VALUES ('Don', 'susan@hil.com', '1', 4, 'Don', 'Desmond', 2);
-
-
-
 -- Sample users for each role (roles created in database.sql)
 INSERT INTO users (username, email, password_hash, role_id,
 	first_name, last_name, phone_number)
-VALUES ('Owner', 'o@hil.com', '1', 1, 'Alice', 'Greene', 2);
+VALUES ('Owner', 'o@hil.com', '1', 1, 'Alice', 'Greene', '4842121212');
 
 INSERT INTO users (username, email, password_hash, role_id,
 	first_name, last_name, phone_number)
-VALUES ('Admin', 'a@hil.com', '1', 2, 'Roberto', 'Rock', 2);
+VALUES ('Admin', 'a@hil.com', '1', 2, 'Roberto', 'Rock', '6101313131');
 
 INSERT INTO users (username, email, password_hash, role_id,
 	first_name, last_name, phone_number)
-VALUES ('Facilitator', 'f@hil.com', '1', 3, 'Jennifer', 'Brown', 2);
+VALUES ('Facilitator', 'f@hil.com', '1', 3, 'Jennifer', 'Brown', '2127373737');
 
 INSERT INTO users (username, email, password_hash, role_id,
 	first_name, last_name, phone_number)
-VALUES ('Volunteer', 'v@hil.com', '1', 4, 'Don', 'Desmond', 2);
+VALUES ('Volunteer', 'v@hil.com', '1', 4, 'Don', 'White', '7170909090');
+
+
 
 
 
@@ -114,19 +97,6 @@ VALUES (4, 1);
 INSERT INTO Simulation_to_Session (Session_ID, Simulation_ID)
 VALUES (4, 2);
 
-
--- Simulation data
-INSERT INTO industry (industry_name) VALUES ('General');
-
-INSERT INTO simulation (simulation_description, industry_id)
-VALUES ('General simulation', 1);
-
-INSERT INTO version (simulation_id, is_published, version_language)
-VALUES (1, 'Published', 'English');
-
-INSERT INTO version (simulation_id, is_published, version_language)
-VALUES (1, 'Unpublished', 'Twang');
-
 INSERT INTO pages (version_id, page_type)
 VALUEs (1, 'start');
 
@@ -137,35 +107,6 @@ VALUEs (2, 'start');
 
 -- Data for event management
 INSERT INTO area (Area_Name) VALUES ('Area1'), ('Area2');
-
--- Area1 is in area 1, area2 is in area 2, and area12 is in areas 1 and 2
-INSERT INTO users (username, email, password_hash, role_id,
-first_name, last_name, phone_number)
-VALUES ('Area1', 'user122@hil.com', '1', 1, 'Alice', 'Greene', 2);
-
-
-INSERT INTO users (username, email, password_hash, role_id,
-first_name, last_name, phone_number)
-VALUES ('Area2', 'user12@hil.com', '1', 1, 'Alice', 'Greene', 2);
-
-INSERT INTO users (username, email, password_hash, role_id,
-first_name, last_name, phone_number)
-VALUES ('Area12', 'user1212@hil.com', '1', 1, 'Alice', 'Greene', 2);
-
-
--- These might not match for different number of users
-INSERT INTO user_to_area (user_id, area_id)
-VALUES (11, 1), (12, 2);
-
-INSERT INTO user_to_area (user_id, area_id)
-VALUES (13, 1), (13, 2)
-
--- INSERT INTO Area (Area_Name, Area_Description)
--- VALUES ('Event Coordinator', 'Coordinates Events'), ('Security', 'Handles Security at events');
-
--- INSERT INTO User_to_Area (User_ID, Area_ID)
--- VALUES (1, 1);
-
 
 
 
@@ -180,8 +121,8 @@ VALUES (1, 1);
 -- Sample location
 -- ------------------------------------------
 -- All sample events use the same location (Location_ID 1)
-INSERT INTO Location (Address, City, State, Zip_Code)
-VALUES ('123 Main Street', 'Harrisburg', 'PA', '17101');
+INSERT INTO Location (name, Address, City, State, Zip_Code)
+VALUES ('Test Address', '123 Main Street', 'Harrisburg', 'PA', '17101');
 
 
 -- ------------------------------------------
