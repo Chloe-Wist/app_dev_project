@@ -7,10 +7,10 @@
     // Automatically accounts for daylight saving time
     date_default_timezone_set("America/New_York");
 
-    $servername = 'localhost';
+    $servername = '127.0.0.1';
     $dbuser = "root";
-    $dbpassword = "";
-    $dbname = "erd";
+    $dbpassword = "Strike300";
+    $dbname = "ERD";
 
     $conn = mysqli_connect($servername, $dbuser, $dbpassword, $dbname);
 
