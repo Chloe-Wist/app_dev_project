@@ -40,7 +40,7 @@ if (!isset($_SESSION['user_id'])) {
                 echo '<a href="UserManagement.php" class="card">User Management</a>';
             }
             if ($_SESSION['role'] == 'Owner') {
-                echo '<a href="AreaManagement.php" class="card">Area Management</a>';
+                echo '<a href="UserManagement.php" class="card">User Management</a>';
             }
             ?>
         </div>
