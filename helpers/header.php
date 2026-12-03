@@ -9,7 +9,7 @@
   <nav class="nav-links">
     <?php 
     $current_page = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
-    if($current_page !== '/UserDashboard.php'): ?>
+    if($current_page !== '/app_dev_project/UserDashboard.php'): ?>
       <a href="UserDashboard.php">Dashboard</a>
     <?php endif ?>
     <a href="logout.php">Logout</a>
