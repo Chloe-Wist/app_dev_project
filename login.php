@@ -41,7 +41,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 				$_SESSION['user_id'] = $uid;
 				$_SESSION['username'] = $username;
 				$_SESSION['role'] = $role;
-				header("Location: userdashboard.php");
+				header("Location: UserDashboard.php");
 				exit;
 			} else {
 				$message = "Invalid login credentials.";
