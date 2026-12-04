@@ -8,8 +8,8 @@
   <?= '<h1 class="nav-header">'.$title."</h1>" ?>
   <nav class="nav-links">
     <?php 
-    $current_page = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
-    if($current_page !== '/app_dev_project/UserDashboard.php'): ?>
+    $current_page = basename(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH));
+    if($current_page !== 'UserDashboard.php'): ?>
       <a href="UserDashboard.php">Dashboard</a>
     <?php endif ?>
     <a href="logout.php">Logout</a>

@@ -12,6 +12,8 @@
     $dbpassword = "password";
     $dbname = "erd";
 
+    // MessiahCapstone_2026 (password on Hostinger)
+
     $conn = mysqli_connect($servername, $dbuser, $dbpassword, $dbname);
 
     // Tests connection

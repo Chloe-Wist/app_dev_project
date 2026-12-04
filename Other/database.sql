@@ -9,246 +9,246 @@
 -- Location, Event, and Event_Document come before Sessions so it can use the foreign key properly. 
 -- Removed Sim and Schedule roles and combined them into Roles table.
 
-CREATE DATABASE IF NOT EXISTS ERD;
+CREATE DATABASE IF NOT EXISTS erd;
 
-USE ERD;
+USE erd;
 
 -- !Merged Sim and schd role into Roles table
-CREATE TABLE IF NOT EXISTS Roles (
-    Role_ID INT AUTO_INCREMENT PRIMARY KEY,
-    Role_Name VARCHAR(50) NOT NULL,
-    Role_Description TEXT
+CREATE TABLE IF NOT EXISTS roles (
+    role_id INT AUTO_INCREMENT PRIMARY KEY,
+    role_name VARCHAR(50) NOT NULL,
+    role_description TEXT
 );
 
-CREATE TABLE IF NOT EXISTS Users (
-    User_ID INT AUTO_INCREMENT PRIMARY KEY,
-    Role_ID INT NOT NULL,
-    First_Name VARCHAR(50) NOT NULL,
-    Last_Name VARCHAR(50) NOT NULL,
-    Username VARCHAR(20) NOT NULL UNIQUE,
-    Email VARCHAR(255) NOT NULL UNIQUE,
-    Phone_Number VARCHAR(10) NOT NULL,
-    Creation_Date DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    Password_Hash VARCHAR(255) NOT NULL,
-    Photo VARCHAR(500),
+CREATE TABLE IF NOT EXISTS users (
+    user_id INT AUTO_INCREMENT PRIMARY KEY,
+    role_id INT NOT NULL,
+    first_name VARCHAR(50) NOT NULL,
+    last_name VARCHAR(50) NOT NULL,
+    username VARCHAR(20) NOT NULL UNIQUE,
+    email VARCHAR(255) NOT NULL UNIQUE,
+    phone_number VARCHAR(10) NOT NULL,
+    creation_date DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    password_hash VARCHAR(255) NOT NULL,
+    photo VARCHAR(500),
 
     -- Foreign Keys:
-    FOREIGN KEY (Role_ID) REFERENCES Roles(Role_ID)
+    FOREIGN KEY (role_id) REFERENCES roles(role_id)
 );
 
-CREATE TABLE IF NOT EXISTS Activity_Log (
-    Log_ID INT AUTO_INCREMENT PRIMARY KEY,
-    User_ID INT,
-    Time_Stamp DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL,
+CREATE TABLE IF NOT EXISTS activity_log (
+    log_id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT,
+    time_stamp DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL,
     -- ?: User_Action can change from varchar to enum if we know what actions will be done
-    User_Action VARCHAR(50) NOT NULL,
+    user_action VARCHAR(50) NOT NULL,
 
     -- Foreign Keys
-    FOREIGN KEY (User_ID) REFERENCES Users(User_ID)
+    FOREIGN KEY (user_id) REFERENCES users(user_id)
 );
 
-CREATE TABLE IF NOT EXISTS Access_Request (
-    Request_ID INT AUTO_INCREMENT PRIMARY KEY,
-    First_Name VARCHAR(50) NOT NULL,
-    Last_Name VARCHAR(50) NOT NULL,
-    Company VARCHAR(100) NOT NULL,
-    Email VARCHAR(255) NOT NULL,
-    Reason TEXT
+CREATE TABLE IF NOT EXISTS access_request (
+    request_id INT AUTO_INCREMENT PRIMARY KEY,
+    first_name VARCHAR(50) NOT NULL,
+    last_name VARCHAR(50) NOT NULL,
+    company VARCHAR(100) NOT NULL,
+    email VARCHAR(255) NOT NULL,
+    reason TEXT
 );
 
 
-CREATE TABLE IF NOT EXISTS Location (
-    Location_ID INT AUTO_INCREMENT PRIMARY KEY,
-    name VARCHAR(255) NOT NULL,
-    Address VARCHAR(255) NOT NULL,
-    City VARCHAR(50) NOT NULL,
-    State VARCHAR(50) NOT NULL,
-    Zip_Code VARCHAR(10) NOT NULL
+CREATE TABLE IF NOT EXISTS location (
+    location_id INT AUTO_INCREMENT PRIMARY KEY,
+    location_name VARCHAR(255) NOT NULL,
+    address VARCHAR(255) NOT NULL,
+    city VARCHAR(50) NOT NULL,
+    state VARCHAR(50) NOT NULL,
+    zip_code VARCHAR(10) NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS Event (
-    Event_ID INT AUTO_INCREMENT PRIMARY KEY,
-    Event_Name VARCHAR(100) NOT NULL,
-    Event_Description TEXT NOT NULL,
-    Event_Date DATE NOT NULL,
-    Start_Time TIME NOT NULL,
-    End_Time TIME NOT NULL,
-    Manager_ID INT NOT NULL,
-    Location_ID INT NOT NULL,
-    Client_Name VARCHAR(100),
+CREATE TABLE IF NOT EXISTS event_details (
+    event_id INT AUTO_INCREMENT PRIMARY KEY,
+    event_name VARCHAR(100) NOT NULL,
+    event_description TEXT NOT NULL,
+    event_date DATE NOT NULL,
+    start_time TIME NOT NULL,
+    end_time TIME NOT NULL,
+    manager_id INT NOT NULL,
+    location_id INT NOT NULL,
+    client_name VARCHAR(100),
 
     -- Foreign Keys
-    FOREIGN KEY (Manager_ID) REFERENCES Users(User_ID),
-    FOREIGN KEY (Location_ID) REFERENCES Location(Location_ID)
+    FOREIGN KEY (manager_id) REFERENCES users(user_id),
+    FOREIGN KEY (location_id) REFERENCES location(location_id)
 );
 
-CREATE TABLE IF NOT EXISTS Event_Document (
-    Document_ID INT AUTO_INCREMENT PRIMARY KEY,
-    Event_ID INT NOT NULL,
-    Document_Name VARCHAR(100) NOT NULL,
-    Document_Path VARCHAR(500) NOT NULL,
-    Upload_Date DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+CREATE TABLE IF NOT EXISTS event_document (
+    document_id INT AUTO_INCREMENT PRIMARY KEY,
+    event_id INT NOT NULL,
+    document_name VARCHAR(100) NOT NULL,
+    document_path VARCHAR(500) NOT NULL,
+    upload_date DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     -- Foreign Keys
-    FOREIGN KEY (Event_ID) REFERENCES Event(Event_ID) ON DELETE CASCADE
+    FOREIGN KEY (event_id) REFERENCES event_details(event_id) ON DELETE CASCADE
 );
 
 
-CREATE TABLE IF NOT EXISTS Industry (
-    Industry_ID INT AUTO_INCREMENT PRIMARY KEY,
-    Industry_Name VARCHAR(100) NOT NULL,
-    Industry_Description TEXT
+CREATE TABLE IF NOT EXISTS industry (
+    industry_id INT AUTO_INCREMENT PRIMARY KEY,
+    industry_name VARCHAR(100) NOT NULL,
+    industry_description TEXT
 );
 
-CREATE TABLE IF NOT EXISTS Sessions (
-    Session_ID INT AUTO_INCREMENT PRIMARY KEY,
-    Session_Name VARCHAR(50) NOT NULL,
-    Created_By INT NOT NULL,
-    Passcode VARCHAR(50) NOT NULL UNIQUE,
-    Start_Date_Time DATETIME NOT NULL,
-    End_Date_Time DATETIME,
-    Event_ID int, 
+CREATE TABLE IF NOT EXISTS sessions (
+    session_id INT AUTO_INCREMENT PRIMARY KEY,
+    session_same VARCHAR(50) NOT NULL,
+    created_by INT NOT NULL,
+    passcode VARCHAR(50) NOT NULL UNIQUE,
+    start_date_time DATETIME NOT NULL,
+    end_date_time DATETIME,
+    event_id int, 
 
     -- Foreign Keys
-    FOREIGN KEY (Created_By) REFERENCES Users(User_ID),
-    FOREIGN KEY (Event_ID) REFERENCES event(Event_ID)
+    FOREIGN KEY (created_by) REFERENCES users(user_id),
+    FOREIGN KEY (event_id) REFERENCES event_details(event_id)
 );
 
-CREATE TABLE IF NOT EXISTS Analytics (
-    Analytic_ID INT AUTO_INCREMENT PRIMARY KEY,
-    Session_ID INT NOT NULL,
-    First_Name VARCHAR(50) NOT NULL,
-    Last_Name VARCHAR(50) NOT NULL,
-    Email VARCHAR(255) NOT NULL,
-    Job_Title VARCHAR(50) NOT NULL,
-    Industry_ID INT NOT NULL,
+CREATE TABLE IF NOT EXISTS analytics (
+    analytic_id INT AUTO_INCREMENT PRIMARY KEY,
+    session_id INT NOT NULL,
+    first_name VARCHAR(50) NOT NULL,
+    last_name VARCHAR(50) NOT NULL,
+    email VARCHAR(255) NOT NULL,
+    job_title VARCHAR(50) NOT NULL,
+    industry_id INT NOT NULL,
 
     -- Foreign Keys
-    FOREIGN KEY (Session_ID) REFERENCES Sessions(Session_ID),
-    FOREIGN KEY (Industry_ID) REFERENCES Industry(Industry_ID)
+    FOREIGN KEY (session_id) REFERENCES sessions(session_id),
+    FOREIGN KEY (industry_id) REFERENCES industry(industry_id)
 );
 
-CREATE TABLE IF NOT EXISTS Simulation (
-    Simulation_ID INT AUTO_INCREMENT PRIMARY KEY,
-    Simulation_Title text,
-    Simulation_Description TEXT,
-    Creation_Date DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    Last_Edited_Date DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    Industry_ID INT NOT NULL UNIQUE,
+CREATE TABLE IF NOT EXISTS simulation (
+    simulation_id INT AUTO_INCREMENT PRIMARY KEY,
+    simulation_title text,
+    simulation_description TEXT,
+    creation_date DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    last_edited_date DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    industry_id INT NOT NULL UNIQUE,
 
     -- Foreign Keys
-    FOREIGN KEY (Industry_ID) REFERENCES Industry(Industry_ID)
+    FOREIGN KEY (industry_id) REFERENCES industry(industry_id)
 );
 
 -- !: Junction table so sessions and simulations can be linked many-to-many
-CREATE TABLE IF NOT EXISTS Simulation_to_Session (
-    Session_ID INT NOT NULL,
-    Simulation_ID INT NOT NULL,
+CREATE TABLE IF NOT EXISTS simulation_to_session (
+    session_id INT NOT NULL,
+    simulation_id INT NOT NULL,
  
-    PRIMARY KEY (Session_ID, Simulation_ID),
+    PRIMARY KEY (session_id, simulation_id),
  
     -- Foreign Keys
-    FOREIGN KEY (Session_ID) REFERENCES Sessions(Session_ID),
-    FOREIGN KEY (Simulation_ID) REFERENCES Simulation(Simulation_ID)
+    FOREIGN KEY (session_id) REFERENCES sessions(session_id),
+    FOREIGN KEY (simulation_id) REFERENCES simulation(simulation_id)
 );
 
-CREATE TABLE IF NOT EXISTS Version (
-    Version_ID INT AUTO_INCREMENT PRIMARY KEY,
-    Simulation_ID INT NOT NULL,
-    Version_Title text,
-    Is_Published ENUM('Published','Unpublished') NOT NULL,
-    Creation_Date DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    Last_Edited_Date DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    Version_Language VARCHAR(30) NOT NULL,
+CREATE TABLE IF NOT EXISTS version (
+    version_id INT AUTO_INCREMENT PRIMARY KEY,
+    simulation_id INT NOT NULL,
+    version_title text,
+    is_published ENUM('Published','Unpublished') NOT NULL,
+    creation_date DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    last_edited_date DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    version_language VARCHAR(30) NOT NULL,
 
     -- Foreign Keys
-    FOREIGN KEY (Simulation_ID) REFERENCES Simulation(Simulation_ID)
+    FOREIGN KEY (simulation_id) REFERENCES simulation(simulation_id)
 );
 
-CREATE TABLE IF NOT EXISTS Pages (
-    Page_ID INT PRIMARY KEY AUTO_INCREMENT,
-    Version_ID INT NOT NULL,
-    Page_Name VARCHAR(100),
+CREATE TABLE IF NOT EXISTS pages (
+    page_id INT PRIMARY KEY AUTO_INCREMENT,
+    version_id INT NOT NULL,
+    page_name VARCHAR(100),
     page_type ENUM('Start', 'End', 'Middle', 'Orphaned') DEFAULT 'Middle',
 
     -- Foreign Keys
-    FOREIGN KEY (Version_ID) REFERENCES Version(Version_ID)
+    FOREIGN KEY (version_id) REFERENCES version(version_id)
 );
 
-CREATE TABLE IF NOT EXISTS Page_Content (
-    Page_Content_ID INT PRIMARY KEY AUTO_INCREMENT,
-    Page_ID INT NOT NULL,
+CREATE TABLE IF NOT EXISTS page_content (
+    page_content_id INT PRIMARY KEY AUTO_INCREMENT,
+    page_id INT NOT NULL,
     -- !: Using JSON instead of BLOB as storing a combination of images, text and videos would cause problems with the database.
     -- This also lets us be able to search for videos, images, etc. in the database by using JSON_EXTRACT() or ->> shortcut
-    Page_Content TEXT, -- Change to JSON later
+    page_content TEXT, -- Change to JSON later
 
     -- Foreign Keys
-    FOREIGN KEY (Page_ID) REFERENCES Pages(Page_ID)
+    FOREIGN KEY (page_id) REFERENCES pages(page_id)
 );
 
-CREATE TABLE IF NOT EXISTS Choice (
-    Choice_ID INT AUTO_INCREMENT PRIMARY KEY,
-    Page_ID INT NOT NULL,
-    Choice_Text TEXT NOT NULL, -- Change to JSON later
-    Next_Page_ID INT,
+CREATE TABLE IF NOT EXISTS choice (
+    choice_id INT AUTO_INCREMENT PRIMARY KEY,
+    page_id INT NOT NULL,
+    choice_text TEXT NOT NULL, -- Change to JSON later
+    next_page_id INT,
 
     -- Foreign Keys
-    FOREIGN KEY (Next_Page_ID) REFERENCES Pages(Page_ID),
-    FOREIGN KEY (Page_ID) REFERENCES Pages(Page_ID)
+    FOREIGN KEY (next_page_id) REFERENCES pages(page_id),
+    FOREIGN KEY (page_id) REFERENCES pages(page_id)
 );
 
-CREATE TABLE IF NOT EXISTS Area (
-    Area_ID INT AUTO_INCREMENT PRIMARY KEY,
-    Area_Name VARCHAR(50) NOT NULL,
-    Area_Description TEXT
+CREATE TABLE IF NOT EXISTS area (
+    area_id INT AUTO_INCREMENT PRIMARY KEY,
+    area_name VARCHAR(50) NOT NULL,
+    area_description TEXT
 );
 
-CREATE TABLE IF NOT EXISTS User_to_Area (
-    User_ID INT NOT NULL,
-    Area_ID INT NOT NULL,
+CREATE TABLE IF NOT EXISTS user_to_area (
+    user_id INT NOT NULL,
+    area_id INT NOT NULL,
 
-    PRIMARY KEY (User_ID, Area_ID),
+    PRIMARY KEY (user_id, area_id),
 
     -- Foreign Keys
-    FOREIGN KEY (User_ID) REFERENCES Users(User_ID),
-    FOREIGN KEY (Area_ID) REFERENCES Area(Area_ID)
+    FOREIGN KEY (user_id) REFERENCES users(user_id),
+    FOREIGN KEY (area_id) REFERENCES area(area_id)
 );
 
 
 
-CREATE TABLE IF NOT EXISTS Event_to_Area (
-    Event_ID INT NOT NULL,
-    Area_ID INT NOT NULL,
+CREATE TABLE IF NOT EXISTS event_to_area (
+    event_id INT NOT NULL,
+    area_id INT NOT NULL,
 
-    PRIMARY KEY (Event_ID, Area_ID),
+    PRIMARY KEY (event_id, area_id),
 
     -- Foreign Keys
-    FOREIGN KEY (Event_ID) REFERENCES Event(Event_ID),
-    FOREIGN KEY (Area_ID) REFERENCES Area(Area_ID)
+    FOREIGN KEY (event_id) REFERENCES event_details(event_id),
+    FOREIGN KEY (area_id) REFERENCES area(area_id)
 );
 
-CREATE TABLE IF NOT EXISTS Event_Signup (
-    Event_ID INT NOT NULL,
-    User_ID INT NOT NULL,
-    Status ENUM('Yes','Maybe','No','No Reply') NOT NULL DEFAULT('No Reply'),
-    Is_Invited BOOLEAN NOT NULL DEFAULT FALSE,
+CREATE TABLE IF NOT EXISTS event_signup (
+    event_id INT NOT NULL,
+    user_id INT NOT NULL,
+    status ENUM('Yes','Maybe','No','No Reply') NOT NULL DEFAULT 'No Reply',
+    is_invited BOOLEAN NOT NULL DEFAULT FALSE,
 
-    PRIMARY KEY (Event_ID, User_ID),
+    PRIMARY KEY (event_id, user_id),
 
     -- Foreign Keys
-    FOREIGN KEY (Event_ID) REFERENCES Event(Event_ID),
-    FOREIGN KEY (User_ID) REFERENCES Users(User_ID)
+    FOREIGN KEY (event_id) REFERENCES event_details(event_id),
+    FOREIGN KEY (user_id) REFERENCES users(user_id)
 );
 
-CREATE TABLE IF NOT EXISTS Availability (
-    Availability_ID INT AUTO_INCREMENT PRIMARY KEY,
-    User_ID INT NOT NULL,
-    Day ENUM('Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday') NOT NULL,
-    Start_Time TIME NOT NULL,
-    End_Time TIME NOT NULL,
+CREATE TABLE IF NOT EXISTS availability (
+    availability_id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    day ENUM('Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday') NOT NULL,
+    start_time TIME NOT NULL,
+    end_time TIME NOT NULL,
 
     -- Foreign Keys
-    FOREIGN KEY (User_ID) REFERENCES Users(User_ID)
+    FOREIGN KEY (user_id) REFERENCES users(user_id)
 );
 
 -- Insert non changing data
