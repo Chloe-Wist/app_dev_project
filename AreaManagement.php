@@ -153,12 +153,10 @@
                     $message = "Could not delete Area";
                 }
             }
-
-            $_SESSION['flash'] = $message;
-            header('Location: ' . basename($_SERVER['PHP_SELF']));
-            exit;
         }
-        
+        $_SESSION['flash'] = $message;
+        header('Location: ' . basename($_SERVER['PHP_SELF']));
+        exit;
     }
 
     $flash = $_SESSION['flash'] ?? null;
