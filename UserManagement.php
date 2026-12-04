@@ -29,6 +29,7 @@ $stmt->close();
 
 $myRole = $row['Role_Name'] ?? null;
 if (!in_array($myRole, ['Owner', 'Admin'], true)) {
+    header('Location: UserDashboard.php');
     exit('Only Owners and Admins can access this page.');
 }
 $isOwner = ($myRole === 'Owner');
