@@ -31,6 +31,7 @@ CREATE TABLE IF NOT EXISTS users (
     creation_date DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     password_hash VARCHAR(255) NOT NULL,
     photo VARCHAR(500),
+    active_user BOOLEAN DEFAULT TRUE,
 
     -- Foreign Keys:
     FOREIGN KEY (role_id) REFERENCES roles(role_id)
