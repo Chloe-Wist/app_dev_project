@@ -28,6 +28,7 @@
 
     $myRole = $row['Role_Name'] ?? null;
     if($myRole != 'Owner') {
+        header('Location: UserDashboard.php');
         exit('Only Owners can access this page.');
     }
 
