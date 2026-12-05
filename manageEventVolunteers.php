@@ -111,7 +111,7 @@ else if (isset($_POST['remove_rsvp'])) {
 
 // Get name of event
 $query = "SELECT event_name, start_time, end_time, event_date, manager_id 
-    FROM event WHERE event_id = ".$event_id;
+    FROM event_details WHERE event_id = ".$event_id;
 $result = mysqli_fetch_assoc(mysqli_query($conn, $query));
 $event_name = $result['event_name'];
 $event_start_time = new DateTimeImmutable($result['event_date']." ".
@@ -223,9 +223,9 @@ try {
         $availability_matches = false;
         
         // Get availability for the day that matches
-        $query = "SELECT Day, Start_Time, End_Time 
+        $query = "SELECT day, start_time, end_time 
             FROM availability WHERE user_id = ".$a['user_id']."
-            AND Day = '".$event_start_time->format('l')."'";
+            AND day = '".$event_start_time->format('l')."'";
 
         $data = mysqli_query($conn, $query);
 

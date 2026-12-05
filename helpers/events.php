@@ -23,39 +23,39 @@ class Events {
         require "config.php";
 
         // Find the matching event, if it exists
-        $query = "SELECT Event_ID, Event_Name, Event_Description, Event_Date, 
-            Start_Time, End_Time, Manager_ID, Location_ID, Client_Name
-            FROM event WHERE event_id = ".$event_id;
+        $query = "SELECT event_id, event_name, event_description, event_date, 
+            start_time, end_time, manager_id, location_id, client_name
+            FROM event_details WHERE event_id = ".$event_id;
 
         $result = mysqli_fetch_assoc(mysqli_query($conn, $query));
 
         // Store all relevant data
         try {
             // Simple data
-            $this->id = $result['Event_ID'];
-            $this->name = $result['Event_Name'];
-            $this->description = $result['Event_Description'];
-            $this->start_datetime = new DateTimeImmutable($result['Event_Date'].' '.$result['Start_Time']);
-            $this->end_datetime = new DateTimeImmutable($result['Event_Date'].' '.$result['End_Time']);;
-            $this->client_name = $result['Client_Name'];
+            $this->id = $result['event_id'];
+            $this->name = $result['event_name'];
+            $this->description = $result['event_description'];
+            $this->start_datetime = new DateTimeImmutable($result['event_date'].' '.$result['start_time']);
+            $this->end_datetime = new DateTimeImmutable($result['event_date'].' '.$result['end_time']);;
+            $this->client_name = $result['client_name'];
 
             /* Complicated data */
             // Manager information
             $query = "SELECT first_name, last_name From 
-                users WHERE user_id = ".$result['Manager_ID'];
+                users WHERE user_id = ".$result['manager_id'];
             $data = mysqli_fetch_assoc(mysqli_query($conn, $query));
             $this->manager_id = 
-                ['user_id' => $result['Manager_ID'],
+                ['user_id' => $result['manager_id'],
                 'first_name' => $data['first_name'],
                 'last_name' => $data['last_name']];
 
             // Location Information
-            $query = "SELECT address, city, state, zip_code, name FROM
-                location WHERE location_id = ".$result['Location_ID'];
+            $query = "SELECT address, city, state, zip_code, location_name FROM
+                location WHERE location_id = ".$result['location_id'];
             $data = mysqli_fetch_assoc(mysqli_query($conn, $query));
             $this->location = 
-                ['location_id' => $result['Location_ID'],
-                'name' => $data['name'],
+                ['location_id' => $result['location_id'],
+                'name' => $data['location_name'],
                 'address' => $data['address'],
                 'city' => $data['city'],
                 'state' => $data['state'],
@@ -67,7 +67,7 @@ class Events {
             $data = mysqli_fetch_assoc(mysqli_query($conn, $query));
 
             if (isset($data)) {
-                $this->sessions = $data['Session_ID'];
+                $this->sessions = $data['session_id'];
             }
             else {
                 $this->sessions = False;
@@ -89,10 +89,10 @@ class Events {
                 upload_date FROM event_document WHERE event_id = ".$this->id;
             $data = mysqli_query($conn, $query);
             while ($a = mysqli_fetch_assoc($data)) {
-                $d = ['id' => $a['Document_ID'],
-                    'name' => $a['Document_Name'],
-                    'path' => $a['Document_Path'],
-                    'upload_date' => $a['Upload_Date']];
+                $d = ['id' => $a['document_id'],
+                    'name' => $a['document_name'],
+                    'path' => $a['document_path'],
+                    'upload_date' => $a['upload_date']];
                 array_push($this->areas, $d);
             }
             $this->documents;

@@ -58,6 +58,18 @@ window.addEventListener("load", () => {
             errorMessage += "Invalid date"
         }
 
+        const now = new Date();
+        const currentDate = now.toISOString().split('T')[0];
+        const currentTime = now.toTimeString().substring(0, 5);
+
+        if (form.elements['date'].value < currentDate) {
+            if (!isValid) {
+                errorMessage += "\n";
+            }
+            isValid = false;
+            errorMessage += "Event cannot occur in the past";
+        }
+
         // Check start time
         if (form.elements['start_time'].value.trim() === "") {
             if (!isValid) {
@@ -75,6 +87,23 @@ window.addEventListener("load", () => {
             isValid = false;
             errorMessage += "Invalid end time"
         } 
+
+        if (form.elements['end_time'].value <= form.elements['start_time'].value) {
+            if (!isValid) {
+                errorMessage += "\n";
+            }
+            isValid = false;
+            errorMessage += "End time cannot be before or the same as start time";
+        }
+
+        if (form.element['date'] == currentDate && 
+            form.elements.start_time < currentTime) {
+             if (!isValid) {
+                errorMessage += "\n";
+            }
+            isValid = false;
+            errorMessage += "Event cannot occur in the past";
+        }
 
         // Check that there is at least one area
         if (!Boolean(document.querySelector
