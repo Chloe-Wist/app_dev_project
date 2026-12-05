@@ -26,11 +26,11 @@ if (!isset($_SESSION["session_id"])) {
 
 // Checks whether the viewer's session is still active
 $sessions = $conn->prepare(
-    "SELECT Session_ID
-     FROM Sessions
-     WHERE Session_ID = ?
-        AND Start_Date_Time <= NOW()
-        AND End_Date_Time >= NOW()"
+    "SELECT session_id
+     FROM sessions
+     WHERE session_id = ?
+        AND start_date_time <= NOW()
+        AND end_date_time >= NOW()"
 );
 
 $sessions->bind_param("i", $_SESSION["session_id"]);
@@ -65,16 +65,16 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
     // Finds the published version matching the selected industry and language
     $versions = $conn->prepare(
-        "SELECT Version.Version_ID
-        FROM Version
-        JOIN Simulation
-            ON Version.Simulation_ID = Simulation.Simulation_ID
-        JOIN Simulation_to_Session
-            ON Simulation.Simulation_ID = Simulation_to_Session.Simulation_ID
-        WHERE Simulation_to_Session.Session_ID = ?
-            AND Simulation.Industry_ID = ?
-            AND Version.Version_Language = ?
-            AND Version.Is_Published = 'Published'"
+        "SELECT version.version_id
+        FROM version
+        JOIN simulation
+            ON version.simulation_id = simulation.simulation_id
+        JOIN simulation_to_session
+            ON simulation.simulation_id = simulation_to_session.simulation_id
+        WHERE simulation_to_session.session_id = ?
+            AND simulation.industry_id = ?
+            AND version.version_language = ?
+            AND version.is_published = 'Published'"
     );
 
     $versions->bind_param(
@@ -93,12 +93,12 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     } else {
         $version = $versionResults->fetch_assoc();
         // Stores the version ID for use in SimulationPage.php
-        $_SESSION["version_id"] = $version["Version_ID"];
+        $_SESSION["version_id"] = $version["version_id"];
 
         // Saves the viewer's information to database
         $analytics = $conn->prepare(
-            "INSERT INTO Analytics
-                (Session_ID, First_Name, Last_Name, Email, Job_Title, Industry_ID)
+            "INSERT INTO analytics
+                (session_id, first_name, last_name, email, job_title, industry_id)
             VALUES (?, ?, ?, ?, ?, ?)"
         );
 
@@ -121,14 +121,14 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
 // Gets the industries available for simulations allowed in this session
 $industries = $conn->prepare(
-    "SELECT DISTINCT Industry.Industry_ID, Industry.Industry_Name
-     FROM Industry
-     JOIN Simulation
-        ON Industry.Industry_ID = Simulation.Industry_ID
-     JOIN Simulation_to_Session
-        ON Simulation.Simulation_ID = Simulation_to_Session.Simulation_ID
-     WHERE Simulation_to_Session.Session_ID = ?
-     ORDER BY Industry.Industry_Name"
+    "SELECT DISTINCT industry.industry_id, industry.industry_name
+     FROM industry
+     JOIN simulation
+        ON industry.industry_id = simulation.industry_id
+     JOIN simulation_to_session
+        ON simulation.simulation_id = simulation_to_session.simulation_id
+     WHERE simulation_to_session.session_id = ?
+     ORDER BY industry.industry_name"
 );
 
 $industries->bind_param("i", $_SESSION["session_id"]);
@@ -138,15 +138,15 @@ $industryResults = $industries->get_result();
 
 // Gets the published languages available for simulations allowed in this session
 $languages = $conn->prepare(
-    "SELECT DISTINCT Simulation.Industry_ID, Version.Version_Language
-     FROM Version
-     JOIN Simulation
-        ON Version.Simulation_ID = Simulation.Simulation_ID
-     JOIN Simulation_to_Session
-        ON Simulation.Simulation_ID = Simulation_to_Session.Simulation_ID
-     WHERE Simulation_to_Session.Session_ID = ?
-        AND Version.Is_Published = 'Published'
-     ORDER BY Version.Version_Language"
+    "SELECT DISTINCT simulation.industry_id, version.version_language
+     FROM version
+     JOIN simulation
+        ON version.simulation_id = simulation.simulation_id
+     JOIN simulation_to_session
+        ON simulation.simulation_id = simulation_to_session.simulation_id
+     WHERE simulation_to_session.session_id = ?
+        AND version.is_published = 'Published'
+     ORDER BY version.version_language"
 );
 
 $languages->bind_param("i", $_SESSION["session_id"]);
@@ -216,8 +216,8 @@ $languageResults = $languages->get_result();
                     <option value="">Select an industry</option>
 
                     <?php while ($industry = $industryResults->fetch_assoc()): ?>
-                        <option value="<?php echo $industry["Industry_ID"]; ?>">
-                            <?php echo htmlspecialchars($industry["Industry_Name"]); ?>
+                        <option value="<?php echo $industry["industry_id"]; ?>">
+                            <?php echo htmlspecialchars($industry["industry_name"]); ?>
                         </option>
                     <?php endwhile; ?>
 
@@ -237,11 +237,11 @@ $languageResults = $languages->get_result();
 
                     <?php while ($language = $languageResults->fetch_assoc()): ?>
                         <option
-                            value="<?php echo htmlspecialchars($language["Version_Language"]); ?>"
-                            data-industry="<?php echo $language["Industry_ID"]; ?>"
+                            value="<?php echo htmlspecialchars($language["version_language"]); ?>"
+                            data-industry="<?php echo $language["industry_id"]; ?>"
                             hidden
                         >
-                            <?php echo htmlspecialchars($language["Version_Language"]); ?>
+                            <?php echo htmlspecialchars($language["version_language"]); ?>
                         </option>
                     <?php endwhile; ?>
 

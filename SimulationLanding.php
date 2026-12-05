@@ -30,9 +30,9 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $passcode = trim($_POST["passcode"]);
 
     $sessions = $conn->prepare(
-        "SELECT Session_ID, Start_Date_Time, End_Date_Time
-         FROM Sessions
-         WHERE Passcode = ?"
+        "SELECT session_id, start_date_time, end_date_time
+         FROM sessions
+         WHERE passcode = ?"
     );
 
     $sessions->bind_param("s", $passcode);
@@ -48,8 +48,8 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         $session = $sessionResults->fetch_assoc();
 
         $currentTime = new DateTime();
-        $startTime = new DateTime($session["Start_Date_Time"]);
-        $endTime = new DateTime($session["End_Date_Time"]);
+        $startTime = new DateTime($session["start_date_time"]);
+        $endTime = new DateTime($session["end_date_time"]);
 
         if ($currentTime < $startTime) {
             $message = "This access code is not active yet.";
@@ -57,7 +57,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             $message = "This access code is no longer active.";
         } else {
             // Stores the valid session for use on following simulation pages
-            $_SESSION["session_id"] = $session["Session_ID"];
+            $_SESSION["session_id"] = $session["session_id"];
 
             // Clears the previously selected simulation version
             unset($_SESSION["version_id"]);

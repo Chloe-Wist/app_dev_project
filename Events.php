@@ -36,66 +36,66 @@ if (!in_array($tab, $valid_tabs)) {
 
 if ($tab === "invited") {
     // Gets events that the logged-in user has been invited to
-    $sql = "SELECT Event.*, Location.*, Event_Signup.Status
-            FROM Event
-            JOIN Location
-                ON Event.Location_ID = Location.Location_ID
-            JOIN Event_Signup
-                ON Event.Event_ID = Event_Signup.Event_ID
-            WHERE Event_Signup.User_ID = ?
-                AND Event_Signup.Is_Invited = TRUE
-                AND TIMESTAMP(Event.Event_Date, Event.End_Time) >= NOW()
-            ORDER BY Event.Event_Date ASC, Event.Start_Time ASC";
+    $sql = "SELECT event_details.*, location.*, event_signup.status
+            FROM event_details
+            JOIN location
+                ON event_details.location_id = location.location_id
+            JOIN event_signup
+                ON event_details.event_id = event_signup.event_id
+            WHERE event_signup.user_id = ?
+                AND event_signup.is_invited = TRUE
+                AND TIMESTAMP(event_details.event_date, event_details.end_time) >= NOW()
+            ORDER BY event_details.event_date ASC, event_details.start_time ASC";
 } elseif ($tab === "signedup") {
     // Gets upcoming events the user has signed up for
-    $sql = "SELECT Event.*, Location.*, Event_Signup.Status
-            FROM Event
-            JOIN Location
-                ON Event.Location_ID = Location.Location_ID
-            JOIN Event_Signup
-                ON Event.Event_ID = Event_Signup.Event_ID
-            WHERE Event_Signup.User_ID = ?
-                AND Event_Signup.Status IN ('Yes', 'Maybe')
-                AND TIMESTAMP(Event.Event_Date, Event.End_Time) >= NOW()
-            ORDER BY Event.Event_Date ASC, Event.Start_Time ASC";
+    $sql = "SELECT event_details.*, location.*, event_signup.status
+            FROM event_details
+            JOIN location
+                ON event_details.location_id = location.location_id
+            JOIN event_signup
+                ON event_details.event_id = event_signup.event_id
+            WHERE event_signup.user_id = ?
+                AND event_signup.status IN ('Yes', 'Maybe')
+                AND TIMESTAMP(event_details.event_date, event_details.end_time) >= NOW()
+            ORDER BY event_details.event_date ASC, event_details.start_time ASC";
 } elseif ($tab === "yourareas") {
     // Gets upcoming events assigned to the user's areas
-    $sql = "SELECT DISTINCT Event.*, Location.*, Event_Signup.Status
-            FROM Event
-            JOIN Location
-                ON Event.Location_ID = Location.Location_ID
-            LEFT JOIN Event_Signup
-                ON Event.Event_ID = Event_Signup.Event_ID
-                AND Event_Signup.User_ID = ?
-            JOIN Event_to_Area
-                ON Event.Event_ID = Event_to_Area.Event_ID
-            JOIN User_to_Area
-                ON Event_to_Area.Area_ID = User_to_Area.Area_ID
-            WHERE User_to_Area.User_ID = ?
-                AND TIMESTAMP(Event.Event_Date, Event.End_Time) >= NOW()
-            ORDER BY Event.Event_Date ASC, Event.Start_Time ASC";
+    $sql = "SELECT DISTINCT event_details.*, location.*, event_signup.status
+            FROM event_details
+            JOIN location
+                ON event_details.location_id = location.location_id
+            LEFT JOIN event_signup
+                ON event_details.event_id = event_signup.event_id
+                AND event_signup.user_id = ?
+            JOIN event_to_area
+                ON event_details.event_id = event_to_area.event_id
+            JOIN user_to_area
+                ON event_to_area.area_id = user_to_area.area_id
+            WHERE user_to_area.user_id = ?
+                AND TIMESTAMP(event_details.event_date, event_details.end_time) >= NOW()
+            ORDER BY event_details.event_date ASC, event_details.start_time ASC";
 } elseif ($tab === "all") {
     // Gets all upcoming events
-    $sql = "SELECT Event.*, Location.*, Event_Signup.Status
-            FROM Event
-            JOIN Location
-                ON Event.Location_ID = Location.Location_ID
-            LEFT JOIN Event_Signup
-                ON Event.Event_ID = Event_Signup.Event_ID
-                AND Event_Signup.User_ID = ?
-            WHERE TIMESTAMP(Event.Event_Date, Event.End_Time) >= NOW()
-            ORDER BY Event.Event_Date ASC, Event.Start_Time ASC";
+    $sql = "SELECT event_details.*, location.*, event_signup.status
+            FROM event_details
+            JOIN location
+                ON event_details.location_id = location.location_id
+            LEFT JOIN event_signup
+                ON event_details.event_id = event_signup.event_id
+                AND event_signup.user_id = ?
+            WHERE TIMESTAMP(event_details.event_date, event_details.end_time) >= NOW()
+            ORDER BY event_details.event_date ASC, event_details.start_time ASC";
 } elseif ($tab === "past") {
     // Gets all events that have already ended
-    $sql = "SELECT Event.*, Location.*, Event_Signup.Status
-            FROM Event
-            JOIN Location
-                ON Event.Location_ID = Location.Location_ID
-            LEFT JOIN Event_Signup
-                ON Event.Event_ID = Event_Signup.Event_ID
-                AND Event_Signup.User_ID = ?
-            WHERE TIMESTAMP(Event.Event_Date, Event.End_Time) < NOW()
-            ORDER BY Event.Event_Date DESC, Event.Start_Time DESC";
+    $sql = "SELECT event_details.*, location.*, event_signup.status
+            FROM event_details
+            JOIN location
+                ON event_details.location_id = location.location_id
+            LEFT JOIN event_signup
+                ON event_details.event_id = event_signup.event_id
+                AND event_signup.user_id = ?
+            WHERE TIMESTAMP(event_details.event_date, event_details.end_time) < NOW()
+            ORDER BY event_details.event_date DESC, event_details.start_time DESC";
 }
 
 // Executes the query for the selected tab
@@ -163,16 +163,16 @@ $result = $stmt->get_result();
                 if ($result->num_rows > 0) {
                     while ($event = $result->fetch_assoc()) {
                         // Formats the event date
-                        $month = date("M", strtotime($event["Event_Date"]));
-                        $day = date("d", strtotime($event["Event_Date"]));
-                        $weekday = date("D", strtotime($event["Event_Date"]));
+                        $month = date("M", strtotime($event["event_date"]));
+                        $day = date("d", strtotime($event["event_date"]));
+                        $weekday = date("D", strtotime($event["event_date"]));
 
                         // Formats the event start and end times
-                        $start_time = date("g:i A", strtotime($event["Start_Time"]));
-                        $end_time = date("g:i A", strtotime($event["End_Time"]));
+                        $start_time = date("g:i A", strtotime($event["start_time"]));
+                        $end_time = date("g:i A", strtotime($event["end_time"]));
                         ?>
                         <a class="event-card"
-                            href="Event.php?event_id=<?php echo $event["Event_ID"]; ?>">
+                            href="Event.php?event_id=<?php echo $event["event_id"]; ?>">
 
                             <div class="event-date">
                                 <span class="event-month">
@@ -189,7 +189,7 @@ $result = $stmt->get_result();
                             </div>
 
                             <div class="event-info">
-                                <h2><?php echo htmlspecialchars($event["Event_Name"]); ?></h2>
+                                <h2><?php echo htmlspecialchars($event["event_name"]); ?></h2>
 
                                 <p>
                                     <?php echo $start_time; ?>
@@ -198,13 +198,13 @@ $result = $stmt->get_result();
                                 </p>
 
                                 <p>
-                                    <?php echo htmlspecialchars($event["Address"]); ?>
+                                    <?php echo htmlspecialchars($event["address"]); ?>
                                 </p>
                             </div>
 
                             <?php
                             // Gets the user's RSVP status
-                            $status = $event["Status"] ?? "No Reply";
+                            $status = $event["status"] ?? "No Reply";
                             ?>
 
                             <div class="event-rsvp" data-status="<?php echo htmlspecialchars($status); ?>">

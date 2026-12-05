@@ -44,12 +44,12 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         } else {
             // Checks whether the new availability overlaps an existing period
             $overlap = $conn->prepare(
-                "SELECT Availability_ID
-                FROM Availability
-                WHERE User_ID = ?
-                    AND Day = ?
-                    AND Start_Time < ?
-                    AND End_Time > ?"
+                "SELECT availability_id
+                FROM availability
+                WHERE user_id = ?
+                    AND day = ?
+                    AND start_time < ?
+                    AND end_time > ?"
             );
 
             $overlap->bind_param(
@@ -69,7 +69,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             } else {
                 // Adds the availability period to the database
                 $availability = $conn->prepare(
-                    "INSERT INTO Availability (User_ID, Day, Start_Time, End_Time)
+                    "INSERT INTO availability (user_id, day, start_time, end_time)
                     VALUES (?, ?, ?, ?)"
                 );
 
@@ -95,9 +95,9 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         $availabilityID = $_POST["availability_id"];
 
         $availability = $conn->prepare(
-            "DELETE FROM Availability
-             WHERE Availability_ID = ?
-                AND User_ID = ?"
+            "DELETE FROM availability
+             WHERE availability_id = ?
+                AND user_id = ?"
         );
 
         $availability->bind_param(
@@ -116,11 +116,11 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
 // Gets the availability periods for the logged-in user
 $availability = $conn->prepare(
-    "SELECT Availability_ID, Day, Start_Time, End_Time
-     FROM Availability
-     WHERE User_ID = ?
+    "SELECT availability_id, day, start_time, end_time
+     FROM availability
+     WHERE user_id = ?
      ORDER BY FIELD(
-        Day,
+        day,
         'Monday',
         'Tuesday',
         'Wednesday',
@@ -128,7 +128,7 @@ $availability = $conn->prepare(
         'Friday',
         'Saturday',
         'Sunday'
-     ), Start_Time"
+     ), start_time"
 );
 
 $availability->bind_param("i", $_SESSION["user_id"]);
@@ -224,12 +224,12 @@ $availability->close();
                     <tbody>
                         <?php while ($row = $availabilityResults->fetch_assoc()): ?>
                             <tr>
-                                <td><?php echo htmlspecialchars($row["Day"]); ?></td>
+                                <td><?php echo htmlspecialchars($row["day"]); ?></td>
                                 <td>
-                                    <?php echo date("g:i A", strtotime($row["Start_Time"])); ?>
+                                    <?php echo date("g:i A", strtotime($row["start_time"])); ?>
                                 </td>
                                 <td>
-                                    <?php echo date("g:i A", strtotime($row["End_Time"])); ?>
+                                    <?php echo date("g:i A", strtotime($row["end_time"])); ?>
                                 </td>
                                 <td>
                                     <form method="POST" action="Availability.php">
@@ -240,7 +240,7 @@ $availability->close();
                                         <input
                                             type="hidden"
                                             name="availability_id"
-                                            value="<?php echo $row["Availability_ID"]; ?>"
+                                            value="<?php echo $row["availability_id"]; ?>"
                                         >
 
                                         <button type="submit">

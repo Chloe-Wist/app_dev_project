@@ -38,15 +38,15 @@ if (!filter_var($event_id, FILTER_VALIDATE_INT) || $event_id <= 0) {
 }
 
 // Gets the selected event, its location, and the user's RSVP status
-$sql = "SELECT Event.*, Location.*, Event_Signup.Status,
-            TIMESTAMP(Event.Event_Date, Event.End_Time) < NOW() AS Is_Past
-        FROM Event
-        JOIN Location
-            ON Event.Location_ID = Location.Location_ID
-        LEFT JOIN Event_Signup
-            ON Event.Event_ID = Event_Signup.Event_ID
-            AND Event_Signup.User_ID = ?
-        WHERE Event.Event_ID = ?";
+$sql = "SELECT event_details.*, location.*, event_signup.status,
+            TIMESTAMP(event_details.event_date, event_details.end_time) < NOW() AS is_past
+        FROM event_details
+        JOIN location
+            ON event_details.location_id = location.location_id
+        LEFT JOIN event_signup
+            ON event_details.event_id = event_signup.event_id
+            AND event_signup.user_id = ?
+        WHERE event_details.event_id = ?";
 
 // Executes the query
 $stmt = $conn->prepare($sql);
@@ -64,22 +64,22 @@ if ($result->num_rows === 0) {
 $event = $result->fetch_assoc();
 
 // Formats the event date and times
-$event_date = date("l, F j, Y", strtotime($event["Event_Date"]));
-$start_time = date("g:i A", strtotime($event["Start_Time"]));
-$end_time = date("g:i A", strtotime($event["End_Time"]));
+$event_date = date("l, F j, Y", strtotime($event["event_date"]));
+$start_time = date("g:i A", strtotime($event["start_time"]));
+$end_time = date("g:i A", strtotime($event["end_time"]));
 
 // Determines whether the event has already ended
-$is_past = (bool) $event["Is_Past"];
+$is_past = (bool) $event["is_past"];
 
 // Constructs the full event address
-$address = $event["Address"] . ", " . $event["City"] . ", "
-           . $event["State"] . " " . $event["Zip_Code"];
+$address = $event["address"] . ", " . $event["city"] . ", "
+           . $event["state"] . " " . $event["zip_code"];
 
 // Constructs a Google search URL for the event address
 $address_url = "https://www.google.com/search?q=" . urlencode($address);
 
 // Gets the user's current RSVP status
-$status = $event["Status"] ?? "No Reply";
+$status = $event["status"] ?? "No Reply";
 
 // Handles RSVP submissions
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
@@ -103,9 +103,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     }
 
     // Inserts or updates the user's RSVP
-    $sql = "INSERT INTO Event_Signup (Event_ID, User_ID, Status)
+    $sql = "INSERT INTO event_signup (event_id, user_id, status)
             VALUES (?, ?, ?)
-            ON DUPLICATE KEY UPDATE Status = VALUES(Status)";
+            ON DUPLICATE KEY UPDATE status = VALUES(status)";
 
     $stmt = $conn->prepare($sql);
     $stmt->bind_param("iis", $event_id, $user_id, $new_status);
@@ -140,7 +140,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             <a href="Events.php" class="back-link">Back to Events</a>
 
             <h1 class="event-title">
-                <?php echo htmlspecialchars($event["Event_Name"]); ?>
+                <?php echo htmlspecialchars($event["event_name"]); ?>
             </h1>
 
                 <section class="event-response">
@@ -196,16 +196,16 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     </a>
                 </p>
 
-                <?php if (!empty($event["Client_Name"])) { ?>
+                <?php if (!empty($event["client_name"])) { ?>
                     <p>
                         <strong>Client:</strong>
-                        <?php echo htmlspecialchars($event["Client_Name"]); ?>
+                        <?php echo htmlspecialchars($event["client_name"]); ?>
                     </p>
                 <?php } ?>
 
                 <h2>Description</h2>
                 <p>
-                    <?php echo htmlspecialchars($event["Event_Description"]); ?>
+                    <?php echo htmlspecialchars($event["event_description"]); ?>
                 </p>
             </section>
         </main>
