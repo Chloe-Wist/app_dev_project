@@ -9,7 +9,7 @@ if (isset($_GET['event_id']) && isset($_GET['delete_event'])) {
         $query = "DELETE FROM event_to_area WHERE event_id = ".$_GET['event_id'];
         mysqli_query($conn, $query);
 
-        $query = "DELETE FROM event WHERE event_id = ".$_GET['event_id'];
+        $query = "DELETE FROM event_details WHERE event_id = ".$_GET['event_id'];
         mysqli_query($conn, $query);
 
         echo '<p class="success">Deleted event</p>';
@@ -68,7 +68,7 @@ else if (isset($_POST['event_id'])) {
     // they're editing to affect other locations
     if ($location_id == -1 || (isset($location_name) && 
             !$for_all_events)) {
-        $query = "INSERT INTO location (name,
+        $query = "INSERT INTO location (location_name,
             address, city, state, zip_code)
             VALUES ('".
                 $location_name."', '".
@@ -90,7 +90,7 @@ else if (isset($_POST['event_id'])) {
     // If a user is editing an existing location
     else if (isset($location_name)) {
         $query = "UPDATE location
-            SET name = '".$location_name."',
+            SET location_name = '".$location_name."',
             address = '".$address."',
             city = '".$city."',
             state = '".$state."', 
@@ -113,7 +113,7 @@ else if (isset($_POST['event_id'])) {
     // If the event is a new one
     if ($event_id == -1) {
         $query = 
-                "INSERT INTO event (event_name, event_description, 
+                "INSERT INTO event_details (event_name, event_description, 
                 event_date, start_time, end_time, manager_id, location_id,
                 client_name)
                 VALUES ('".
@@ -137,7 +137,7 @@ else if (isset($_POST['event_id'])) {
     }
     // Update existing event
     else {
-        $query = "UPDATE event set
+        $query = "UPDATE event_details set
             event_name = '".$event_name."',
             event_description = '".$description."', 
             event_date = '".$date."', 

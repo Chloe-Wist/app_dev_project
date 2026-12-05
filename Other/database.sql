@@ -31,6 +31,7 @@ CREATE TABLE IF NOT EXISTS users (
     creation_date DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     password_hash VARCHAR(255) NOT NULL,
     photo VARCHAR(500),
+    active_user BOOLEAN DEFAULT TRUE,
 
     -- Foreign Keys:
     FOREIGN KEY (role_id) REFERENCES roles(role_id)
@@ -102,7 +103,7 @@ CREATE TABLE IF NOT EXISTS industry (
 
 CREATE TABLE IF NOT EXISTS sessions (
     session_id INT AUTO_INCREMENT PRIMARY KEY,
-    session_same VARCHAR(50) NOT NULL,
+    session_name VARCHAR(50) NOT NULL,
     created_by INT NOT NULL,
     passcode VARCHAR(50) NOT NULL UNIQUE,
     start_date_time DATETIME NOT NULL,

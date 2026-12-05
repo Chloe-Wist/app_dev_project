@@ -268,12 +268,12 @@ if ((isset($_GET['event_id']) || isset($_GET['new_event']))
             echo '<option value="-1" selected disabled hidden>-- Select a location --</option>';
 
             // Retrieve all locations
-            $query = "SELECT location_id, name FROM location";
+            $query = "SELECT location_id, location_name FROM location";
             $result = mysqli_query($conn, $query);
             while ($a = mysqli_fetch_assoc($result)) {
                 echo '<option value="'.$a['location_id'].'"
                 '.((isset($e) && $a['location_id'] == $e->location['location_id'])?"selected":"").'>
-                '.(isset($a['name'])?$a['name']:"Unnamed Location").'</option>';
+                '.(isset($a['location_name'])?$a['location_name']:"Unnamed Location").'</option>';
             }
             ?>
         </select>
@@ -343,18 +343,12 @@ if ((isset($_GET['event_id']) || isset($_GET['new_event']))
 // If the user wants to see lists of events
 else {
     // If the user wants to see past events
-    if (isset($_GET['past_events'])) {
+    if (isset($_GET['past_events']) || isset($_GET['all_events'])) {
         echo '<a href="eventManagement.php" id="show_user_events">Your Events</a>';
     } 
     else {
-        // If all_events is set, have button which changes it
-        // to the user's events
-        if (isset($_GET['all_events'])) {
-            echo  '<a href="eventManagement.php" id="show_user_events">Your Events</a>';
-        }
-        else {
-            echo '<a href="eventManagement.php?all_events=True" id="show_all_events">Show All Events</a>';
-        }
+        // Button to show events the user does not manage
+        echo '<a href="eventManagement.php?all_events=True" id="show_all_events">Show All Events</a>';
         // Button to show past events
         echo '<a href="eventManagement.php?past_events=true" id="show_past_events">Past Events</a>';
     }
@@ -362,14 +356,16 @@ else {
 
     // Query to select all events
     if (isset($_GET['past_events'])) { 
-        $query = "SELECT event.event_id FROM event 
-            JOIN event_to_area ON event.event_id = event_to_area.event_id
-            WHERE event_date < CURDATE()";
+        $query = "SELECT event_details.event_id FROM event_details 
+            LEFT JOIN event_to_area ON event_details.event_id = event_to_area.event_id
+            WHERE event_date < CURDATE() OR (event_date = CURDATE() AND
+            end_time <= CURTIME())";
     }
     else {
-        $query = "SELECT event.event_id FROM event 
-            JOIN event_to_area ON event.event_id = event_to_area.event_id
-            WHERE event_date >= CURDATE()";
+        $query = "SELECT event_details.event_id FROM event_details
+            LEFT JOIN event_to_area ON event_details.event_id = event_to_area.event_id
+            WHERE event_date > CURDATE() OR (event_date = CURDATE() AND
+            end_time >= CURTIME())";
     }
 
     // If the user does not want to display all events
