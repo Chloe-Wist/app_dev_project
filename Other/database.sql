@@ -102,7 +102,7 @@ CREATE TABLE IF NOT EXISTS industry (
 
 CREATE TABLE IF NOT EXISTS sessions (
     session_id INT AUTO_INCREMENT PRIMARY KEY,
-    session_same VARCHAR(50) NOT NULL,
+    session_name VARCHAR(50) NOT NULL,
     created_by INT NOT NULL,
     passcode VARCHAR(50) NOT NULL UNIQUE,
     start_date_time DATETIME NOT NULL,
