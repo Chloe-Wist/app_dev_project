@@ -26,9 +26,20 @@ window.addEventListener("load", () => {
     let state;
     let zipcode;
 
+    // Check if the event is a new one
+    const get_params = new URLSearchParams(window.location.search);
+    const is_new_event = get_params.get('new_event');
+
+    // Get the current date and time
+    const now = new Date();
+    const currentDate = now.toISOString().split('T')[0];
+    const currentTime = now.toTimeString().substring(0, 5);
+
+    console.log(is_new_event);
 
     // Performs form validation
     const validateForm = () => {
+        console.log("Validating form");
         let form = event_changes_form;
 
         let isValid = true;
@@ -49,7 +60,7 @@ window.addEventListener("load", () => {
             errorMessage += "Description cannot be blank"
         }
         
-        // Check date
+        // Check a value was entered for date
         if (form.elements['date'].value.trim() === "") {
             if (!isValid) {
                 errorMessage += "\n";
@@ -57,17 +68,18 @@ window.addEventListener("load", () => {
             isValid = false;
             errorMessage += "Invalid date"
         }
+        // Check other characteristics of date
+        else {
 
-        const now = new Date();
-        const currentDate = now.toISOString().split('T')[0];
-        const currentTime = now.toTimeString().substring(0, 5);
-
-        if (form.elements['date'].value < currentDate) {
-            if (!isValid) {
-                errorMessage += "\n";
+            // If the event is a new one, do not allow it to
+            // be made in the past
+            if (is_new_event && form.elements['date'].value < currentDate) {
+                if (!isValid) {
+                    errorMessage += "\n";
+                }
+                isValid = false;
+                errorMessage += "Event cannot occur in the past";
             }
-            isValid = false;
-            errorMessage += "Event cannot occur in the past";
         }
 
         // Check start time
@@ -96,7 +108,7 @@ window.addEventListener("load", () => {
             errorMessage += "End time cannot be before or the same as start time";
         }
 
-        if (form.element['date'] == currentDate && 
+        if (form.elements['date'].value == currentDate && 
             form.elements.start_time < currentTime) {
              if (!isValid) {
                 errorMessage += "\n";
@@ -202,7 +214,7 @@ window.addEventListener("load", () => {
             isValid = false;
             errorMessage += "Please specify client name";
         }
-        
+        console.log("Finished validation");
         return [isValid, errorMessage];
     };
 

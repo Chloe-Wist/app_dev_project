@@ -229,24 +229,32 @@ try {
 
         $data = mysqli_query($conn, $query);
 
-        // Test if the user is available
-        while ($d = mysqli_fetch_assoc($data)) {
-            // Create dates that happen on the same day as the event,
-            // but during the availability time
-            $user_start_time = new DateTime(
-                $event_start_time->format('m/d/Y')
-                ." ".$d['Start_Time']);
+        // If availablility was found
+        if ($data && mysqli_num_rows($data) > 0) {
 
-            $user_end_time = new DateTime(
-                $event_end_time->format('m/d/Y')
-                ." ".$d['End_Time']);
+            // Test if the user is available
+            while ($d = mysqli_fetch_assoc($data)) {
+                // Create dates that happen on the same day as the event,
+                // but during the availability time
+                $user_start_time = new DateTime(
+                    $event_start_time->format('m/d/Y')
+                    ." ".$d['Start_Time']);
 
-            // If the event happens within a user's availability,
-            // mark them as available
-            if (($user_start_time <= $event_start_time)
-                && ($user_end_time >= $event_end_time)) {
-                $availability_matches = true;
+                $user_end_time = new DateTime(
+                    $event_end_time->format('m/d/Y')
+                    ." ".$d['End_Time']);
+
+                // If the event happens within a user's availability,
+                // mark them as available
+                if (($user_start_time <= $event_start_time)
+                    && ($user_end_time >= $event_end_time)) {
+                    $availability_matches = true;
+                }
             }
+        }
+        // If no availability was found, treat them as completely available
+        else {
+            $availability_matches = true;
         }
 
         // Find out if areas match

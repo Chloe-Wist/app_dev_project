@@ -353,19 +353,22 @@ else {
         echo '<a href="eventManagement.php?past_events=true" id="show_past_events">Past Events</a>';
     }
 
+    // Create event button
+    echo '<a href="eventManagement.php?new_event=true" id="create_event">Create New Event</a>';
+
 
     // Query to select all events
     if (isset($_GET['past_events'])) { 
-        $query = "SELECT event_details.event_id FROM event_details 
+        $query = "SELECT DISTINCT event_details.event_id FROM event_details 
             LEFT JOIN event_to_area ON event_details.event_id = event_to_area.event_id
             WHERE event_date < CURDATE() OR (event_date = CURDATE() AND
             end_time <= CURTIME())";
     }
     else {
-        $query = "SELECT event_details.event_id FROM event_details
+        $query = "SELECT DISTINCT event_details.event_id FROM event_details
             LEFT JOIN event_to_area ON event_details.event_id = event_to_area.event_id
-            WHERE event_date > CURDATE() OR (event_date = CURDATE() AND
-            end_time >= CURTIME())";
+            WHERE (event_date > CURDATE() OR (event_date = CURDATE() AND
+            end_time >= CURTIME()))";
     }
 
     // If the user does not want to display all events
@@ -487,22 +490,31 @@ else {
                 echo '<p class="fail">Failed to retrieve RSVPs</p>';
             }
 
-            // Manage volunteers
-            echo '<a class="manage_volunteers" href="manageEventVolunteers.php?event_id='.$e->id.'">Manage Volunteers</a>';
-            
             // Editing button
             // If facilitator
             if ($_SESSION['role'] == 'Facilitator') {
                 if ($_SESSION['user_id'] == $e->manager_id) {
+                     // Manage volunteers
+                    echo '<a class="manage_volunteers" href="manageEventVolunteers.php?event_id='.$e->id.'">Manage Volunteers</a>';
+                    // Edit button
                     echo '<a href="eventManagement.php?event_id='.$e->id.'" class="eventEditor">Edit Event</a>';
+                    // Delete button
+                    echo '<a class="delete_events" href="eventManagement.php?event_id='.$e->id.'&delete_event=true">Delete Event</a>';
                 }
+
             }
             // If admin
             else if ($_SESSION['role'] == 'Admin') {
                 foreach ($user_areas as $u_area) {
                     foreach($e->areas as $e_area) {
                         if ($e_area['area_id'] == $u_area['area_id']) {
+                             // Manage volunteers
+                            echo '<a class="manage_volunteers" href="manageEventVolunteers.php?event_id='.$e->id.'">Manage Volunteers</a>';
+                            // Edit button
                             echo '<a href="eventManagement.php?event_id='.$e->id.'" class="eventEditor">Edit Event</a>';
+                            // Delete button
+                            echo '<a class="delete_events" href="eventManagement.php?event_id='.$e->id.'&delete_event=true">Delete Event</a>';
+
                             break;
                         }
                     }
@@ -510,18 +522,19 @@ else {
             }
             // If owner
             else {
+                // Manage volunteers
+                echo '<a class="manage_volunteers" href="manageEventVolunteers.php?event_id='.$e->id.'">Manage Volunteers</a>';
+                // Edit button
                 echo '<a href="eventManagement.php?event_id='.$e->id.'" class="eventEditor">Edit Event</a>';
+                // Delete button
+                echo '<a class="delete_events" href="eventManagement.php?event_id='.$e->id.'&delete_event=true">Delete Event</a>';
             }
-
-            // Delete button
-            echo '<a class="delete_events" href="eventManagement.php?event_id='.$e->id.'&delete_event=true">Delete Event</a>';
             ?>
         </div>
     <?php 
     }
     echo "</div>";
     ?>
-    <a href="eventManagement.php?new_event=true" id="create_event">Create New Event</a>
 <?php
 }
 ?>
