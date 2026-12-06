@@ -36,21 +36,21 @@ function h($v): string {
 
 function get_role(mysqli $conn, int $uid): string {
     $stmt = $conn->prepare(
-        "SELECT r.Role_Name FROM Users u JOIN Roles r ON r.Role_ID = u.Role_ID WHERE u.User_ID = ?"
+        "SELECT r.role_name FROM users u JOIN roles r ON r.role_id = u.role_id WHERE u.user_id = ?"
     );
     $stmt->bind_param("i", $uid);
     $stmt->execute();
     $row = $stmt->get_result()->fetch_assoc();
     $stmt->close();
-    return $row['Role_Name'] ?? '';
+    return $row['role_name'] ?? '';
 }
 
 function fetch_session(mysqli $conn, int $sid): ?array {
     $stmt = $conn->prepare(
-        "SELECT s.*, e.Manager_ID
-        FROM Sessions s
-        LEFT JOIN Event e ON e.Event_ID = s.Event_ID
-        WHERE s.Session_ID = ?"
+        "SELECT s.*, e.manager_id
+        FROM sessions s
+        LEFT JOIN event_details e ON e.event_id = s.event_id
+        WHERE s.session_id = ?"
     );
     $stmt->bind_param("i", $sid);
     $stmt->execute();
@@ -63,18 +63,18 @@ function fetch_session(mysqli $conn, int $sid): ?array {
 // Not linked: only the creator (and Owners) can edit.
 function can_edit(array $s, int $uid, string $role): bool {
     if ($role === 'Owner') return true;
-    if (!empty($s['Event_ID'])) return (int) $s['Manager_ID'] === $uid;
-    return (int) $s['Created_By'] === $uid;
+    if (!empty($s['event_id'])) return (int) $s['manager_id'] === $uid;
+    return (int) $s['created_by'] === $uid;
 }
 
 function can_link_event(mysqli $conn, int $event_id, int $uid, string $role): bool {
-    $stmt = $conn->prepare("SELECT Manager_ID FROM Event WHERE Event_ID = ?");
+    $stmt = $conn->prepare("SELECT manager_id FROM event_details WHERE event_id = ?");
     $stmt->bind_param("i", $event_id);
     $stmt->execute();
     $row = $stmt->get_result()->fetch_assoc();
     $stmt->close();
     if (!$row) return false;
-    return $role === 'Owner' || (int) $row['Manager_ID'] === $uid;
+    return $role === 'Owner' || (int) $row['manager_id'] === $uid;
 }
 
 function generate_code(mysqli $conn): string {
@@ -84,7 +84,7 @@ function generate_code(mysqli $conn): string {
         for ($i = 0; $i < CODE_LENGTH; $i++) {
             $code .= CODE_ALPHABET[random_int(0, $max)];
         }
-        $stmt = $conn->prepare("SELECT 1 FROM Sessions WHERE Passcode = ?");
+        $stmt = $conn->prepare("SELECT 1 FROM sessions WHERE passcode = ?");
         $stmt->bind_param("s", $code);
         $stmt->execute();
         $taken = $stmt->get_result()->num_rows > 0;
@@ -122,14 +122,14 @@ if (empty($_SESSION['csrf_token'])) {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 }
 
-$has_soft_delete = $conn->query("SHOW COLUMNS FROM Sessions LIKE 'Deleted_At'")->num_rows > 0;
+$has_soft_delete = $conn->query("SHOW COLUMNS FROM sessions LIKE 'Deleted_At'")->num_rows > 0;
 
 $all_sims = $conn->query(
-    "SELECT sim.Simulation_ID, i.Industry_Name
-    FROM Simulation sim JOIN Industry i ON i.Industry_ID = sim.Industry_ID
-    ORDER BY i.Industry_Name"
+    "SELECT sim.simulation_id, i.industry_name
+    FROM simulation sim JOIN industry i ON i.industry_id = sim.industry_id
+    ORDER BY i.industry_name"
 )->fetch_all(MYSQLI_ASSOC);
-$valid_sim_ids = array_map('intval', array_column($all_sims, 'Simulation_ID'));
+$valid_sim_ids = array_map('intval', array_column($all_sims, 'simulation_id'));
 
 // POSTs
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -174,7 +174,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         throw new RuntimeException("You do not have permission to edit this session.");
                     }
                 }
-                $event_unchanged = $existing && (int) $existing['Event_ID'] === (int) $event_id;
+                $event_unchanged = $existing && (int) $existing['event_id'] === (int) $event_id;
                 if ($event_id !== null && !$event_unchanged
                     && !can_link_event($conn, $event_id, $user_id, $role)) {
                     throw new RuntimeException("You can only link sessions to events you manage.");
@@ -186,8 +186,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $conn->begin_transaction();
                 if ($sid) {
                     $stmt = $conn->prepare(
-                        "UPDATE Sessions SET Session_Name = ?, Start_Date_Time = ?, End_Date_Time = ?, Event_ID = ?
-                        WHERE Session_ID = ?"
+                        "UPDATE sessions SET session_name = ?, start_date_time = ?, end_date_time = ?, event_id = ?
+                        WHERE session_id = ?"
                     );
                     $stmt->bind_param("sssii", $name, $start_s, $end_s, $event_id, $sid);
                     $stmt->execute();
@@ -195,7 +195,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 } else {
                     $code = generate_code($conn);
                     $stmt = $conn->prepare(
-                        "INSERT INTO Sessions (Session_Name, Created_By, Passcode, Start_Date_Time, End_Date_Time, Event_ID)
+                        "INSERT INTO sessions (session_name, created_by, passcode, start_date_time, end_date_time, event_id)
                         VALUES (?, ?, ?, ?, ?, ?)"
                     );
                     $stmt->bind_param("sisssi", $name, $user_id, $code, $start_s, $end_s, $event_id);
@@ -204,12 +204,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $stmt->close();
                 }
 
-                $stmt = $conn->prepare("DELETE FROM Simulation_to_Session WHERE Session_ID = ?");
+                $stmt = $conn->prepare("DELETE FROM simulation_to_session WHERE session_id = ?");
                 $stmt->bind_param("i", $sid);
                 $stmt->execute();
                 $stmt->close();
 
-                $stmt = $conn->prepare("INSERT INTO Simulation_to_Session (Session_ID, Simulation_ID) VALUES (?, ?)");
+                $stmt = $conn->prepare("INSERT INTO simulation_to_session (session_id, simulation_id) VALUES (?, ?)");
                 $stmt->bind_param("ii", $sid, $simulation_id);
                 $stmt->execute();
                 $stmt->close();
@@ -224,8 +224,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if (!$s || !can_edit($s, $user_id, $role)) {
                     throw new RuntimeException("You do not have permission to change this session.");
                 }
-                $start = new DateTime($s['Start_Date_Time']);
-                $end   = $s['End_Date_Time'] ? new DateTime($s['End_Date_Time']) : null;
+                $start = new DateTime($s['start_date_time']);
+                $end   = $s['end_date_time'] ? new DateTime($s['end_date_time']) : null;
 
                 if (session_state($now, $start, $end) === 'Active') {
                     // Deactivate
@@ -241,7 +241,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
                 $start_s = $start->format($fmt);
                 $end_s   = $end->format($fmt);
-                $stmt = $conn->prepare("UPDATE Sessions SET Start_Date_Time = ?, End_Date_Time = ? WHERE Session_ID = ?");
+                $stmt = $conn->prepare("UPDATE sessions SET start_date_time = ?, end_date_time = ? WHERE session_id = ?");
                 $stmt->bind_param("ssi", $start_s, $end_s, $sid);
                 $stmt->execute();
                 $stmt->close();
@@ -253,7 +253,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     throw new RuntimeException("You do not have permission to change this session.");
                 }
                 $code = generate_code($conn);
-                $stmt = $conn->prepare("UPDATE Sessions SET Passcode = ? WHERE Session_ID = ?");
+                $stmt = $conn->prepare("UPDATE sessions SET passcode = ? WHERE session_id = ?");
                 $stmt->bind_param("si", $code, $sid);
                 $stmt->execute();
                 $stmt->close();
@@ -268,9 +268,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if ($has_soft_delete) {
                     $now_s = $now->format($fmt);
                     $stmt = $conn->prepare(
-                        "UPDATE Sessions SET Deleted_At = ?,
-                            End_Date_Time = IF(End_Date_Time IS NULL OR End_Date_Time > ?, ?, End_Date_Time)
-                        WHERE Session_ID = ?"
+                        "UPDATE sessions SET deleted_at = ?,
+                            end_date_time = IF(end_date_time IS NULL OR end_date_time > ?, ?, end_date_time)
+                        WHERE session_id = ?"
                     );
                     $stmt->bind_param("sssi", $now_s, $now_s, $now_s, $sid);
                     $stmt->execute();
@@ -278,11 +278,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     flash('success', "Session deleted. You can bring it back with Restore.");
                 } else {
                     $conn->begin_transaction();
-                    $stmt = $conn->prepare("DELETE FROM Simulation_to_Session WHERE Session_ID = ?");
+                    $stmt = $conn->prepare("DELETE FROM simulation_to_session WHERE session_id = ?");
                     $stmt->bind_param("i", $sid);
                     $stmt->execute();
                     $stmt->close();
-                    $stmt = $conn->prepare("DELETE FROM Sessions WHERE Session_ID = ?");
+                    $stmt = $conn->prepare("DELETE FROM sessions WHERE session_id = ?");
                     $stmt->bind_param("i", $sid);
                     $stmt->execute();
                     $stmt->close();
@@ -299,7 +299,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if (!$s || !can_edit($s, $user_id, $role)) {
                     throw new RuntimeException("You do not have permission to restore this session.");
                 }
-                $stmt = $conn->prepare("UPDATE Sessions SET Deleted_At = NULL WHERE Session_ID = ?");
+                $stmt = $conn->prepare("UPDATE sessions SET deleted_at = NULL WHERE session_id = ?");
                 $stmt->bind_param("i", $sid);
                 $stmt->execute();
                 $stmt->close();
@@ -334,11 +334,11 @@ $now = new DateTime();
 // Events the user may link a session to
 if ($role === 'Owner') {
     $events = $conn->query(
-        "SELECT Event_ID, Event_Name, Event_Date FROM Event ORDER BY Event_Date DESC"
+        "SELECT event_id, event_name, event_date FROM event_details ORDER BY event_date DESC"
     )->fetch_all(MYSQLI_ASSOC);
 } else {
     $stmt = $conn->prepare(
-        "SELECT Event_ID, Event_Name, Event_Date FROM Event WHERE Manager_ID = ? ORDER BY Event_Date DESC"
+        "SELECT event_id, event_name, event_date FROM event_details WHERE manager_id = ? ORDER BY event_date DESC"
     );
     $stmt->bind_param("i", $user_id);
     $stmt->execute();
@@ -347,41 +347,41 @@ if ($role === 'Owner') {
 }
 
 // Simulations linked to each session
-$sim_names = array_column($all_sims, 'Industry_Name', 'Simulation_ID');
+$sim_names = array_column($all_sims, 'industry_name', 'simulation_id');
 $links = [];
-foreach ($conn->query("SELECT Session_ID, Simulation_ID FROM Simulation_to_Session")->fetch_all(MYSQLI_ASSOC) as $l) {
-    $links[(int) $l['Session_ID']][] = (int) $l['Simulation_ID'];
+foreach ($conn->query("SELECT session_id, simulation_id FROM simulation_to_session")->fetch_all(MYSQLI_ASSOC) as $l) {
+    $links[(int) $l['session_id']][] = (int) $l['simulation_id'];
 }
 
-$where = $has_soft_delete ? "WHERE s.Deleted_At IS NULL" : "";
-$deleted_col = $has_soft_delete ? "s.Deleted_At" : "NULL AS Deleted_At";
+$where = $has_soft_delete ? "WHERE s.deleted_at IS NULL" : "";
+$deleted_col = $has_soft_delete ? "s.deleted_at" : "NULL AS deleted_at";
 
 $rows = $conn->query(
-    "SELECT s.Session_ID, s.Session_Name, s.Created_By, s.Passcode, s.Start_Date_Time,
-            s.End_Date_Time, s.Event_ID, e.Event_Name, e.Manager_ID,
-            u.First_Name, u.Last_Name, $deleted_col
-    FROM Sessions s
-    LEFT JOIN Event e ON e.Event_ID = s.Event_ID
-    LEFT JOIN Users u ON u.User_ID = s.Created_By
-    ORDER BY s.Start_Date_Time DESC"
+    "SELECT s.session_id, s.session_name, s.created_by, s.passcode, s.start_date_time,
+            s.end_date_time, s.event_id, e.event_name, e.manager_id,
+            u.first_name, u.last_name, $deleted_col
+    FROM sessions s
+    LEFT JOIN event_details e ON e.event_id = s.event_id
+    LEFT JOIN users u ON u.user_id = s.created_by
+    ORDER BY s.start_date_time DESC"
 )->fetch_all(MYSQLI_ASSOC);
 
 $js_rows = [];
 foreach ($rows as $r) {
-    $start = new DateTime($r['Start_Date_Time']);
-    $end   = $r['End_Date_Time'] ? new DateTime($r['End_Date_Time']) : null;
+    $start = new DateTime($r['start_date_time']);
+    $end   = $r['end_date_time'] ? new DateTime($r['end_date_time']) : null;
     $state = session_state($now, $start, $end);
-    $ids   = $links[(int) $r['Session_ID']] ?? [];
+    $ids   = $links[(int) $r['session_id']] ?? [];
     sort($ids);
     $js_rows[] = [
-        'id'          => (int) $r['Session_ID'],
-        'name'        => $r['Session_Name'],
-        'code'        => $r['Passcode'],
+        'id'          => (int) $r['session_id'],
+        'name'        => $r['session_name'],
+        'code'        => $r['passcode'],
         'state'       => $state,
-        'active'      => empty($r['Deleted_At']) && $state === 'Active',
-        'creator'     => trim(($r['First_Name'] ?? '') . ' ' . ($r['Last_Name'] ?? '')) ?: 'Unknown',
-        'event_id'    => $r['Event_ID'] ? (int) $r['Event_ID'] : null,
-        'event_name'  => $r['Event_Name'],
+        'active'      => empty($r['deleted_at']) && $state === 'Active',
+        'creator'     => trim(($r['first_name'] ?? '') . ' ' . ($r['last_name'] ?? '')) ?: 'Unknown',
+        'event_id'    => $r['event_id'] ? (int) $r['event_id'] : null,
+        'event_name'  => $r['event_name'],
         'start_local' => $start->format('Y-m-d\TH:i'),
         'end_local'   => $end ? $end->format('Y-m-d\TH:i') : '',
         'date'        => $start->format('M j, Y') . ($end && $end->format('Y-m-d') !== $start->format('Y-m-d')
@@ -392,8 +392,8 @@ foreach ($rows as $r) {
         'sim_id'      => $ids[0] ?? null,
         'sim_names'   => array_values(array_map(fn($i) => $sim_names[$i] ?? 'Simulation ' . $i, $ids)),
         'can_edit'    => can_edit($r, $user_id, $role),
-        'deleted'     => !empty($r['Deleted_At']),
-        'deleted_at'  => !empty($r['Deleted_At']) ? (new DateTime($r['Deleted_At']))->format('M j, Y g:i A') : null,
+        'deleted'     => !empty($r['deleted_at']),
+        'deleted_at'  => !empty($r['deleted_at']) ? (new DateTime($r['deleted_at']))->format('M j, Y g:i A') : null,
     ];
 }
 
@@ -401,10 +401,10 @@ foreach ($rows as $r) {
 $deleted = [];
 if ($has_soft_delete) {
     $dr = $conn->query(
-        "SELECT s.Session_ID, s.Session_Name, s.Created_By, s.Event_ID, s.Deleted_At, e.Manager_ID
-        FROM Sessions s LEFT JOIN Event e ON e.Event_ID = s.Event_ID
-        WHERE s.Deleted_At IS NOT NULL
-        ORDER BY s.Deleted_At DESC"
+        "SELECT s.session_id, s.session_name, s.created_by, s.event_id, s.deleted_at, e.manager_id
+        FROM sessions s LEFT JOIN event_details e ON e.event_id = s.event_id
+        WHERE s.deleted_at IS NOT NULL
+        ORDER BY s.deleted_at DESC"
     )->fetch_all(MYSQLI_ASSOC);
     foreach ($dr as $d) {
         if (can_edit($d, $user_id, $role)) $deleted[] = $d;
@@ -595,8 +595,8 @@ $open_session  = (int) ($_GET['session_id'] ?? 0);
             <select name="event_id" id="f_event">
                 <option value="0">None</option>
                 <?php foreach ($events as $ev): ?>
-                    <option value="<?= (int) $ev['Event_ID'] ?>">
-                        <?= h($ev['Event_Name']) ?> (<?= h($ev['Event_Date']) ?>)
+                    <option value="<?= (int) $ev['event_id'] ?>">
+                        <?= h($ev['event_name']) ?> (<?= h($ev['event_date']) ?>)
                     </option>
                 <?php endforeach; ?>
             </select>
@@ -605,7 +605,7 @@ $open_session  = (int) ($_GET['session_id'] ?? 0);
             <select name="simulation_id" id="f_sim" required>
                 <option value="">Select a simulation…</option>
                 <?php foreach ($all_sims as $sim): ?>
-                    <option value="<?= (int) $sim['Simulation_ID'] ?>"><?= h($sim['Industry_Name']) ?></option>
+                    <option value="<?= (int) $sim['simulation_id'] ?>"><?= h($sim['industry_name']) ?></option>
                 <?php endforeach; ?>
             </select>
             <p id="f_simWarn" style="display:none;color:#b00;margin:6px 0 0;"></p>
@@ -617,8 +617,8 @@ $open_session  = (int) ($_GET['session_id'] ?? 0);
                 <?php endif; ?>
                 <?php foreach ($all_sims as $sim): ?>
                     <label>
-                        <input type="checkbox" name="simulation_ids[]" value="<?= (int) $sim['Simulation_ID'] ?>">
-                        <?= h($sim['Industry_Name']) ?>
+                        <input type="checkbox" name="simulation_ids[]" value="<?= (int) $sim['simulation_id'] ?>">
+                        <?= h($sim['industry_name']) ?>
                     </label>
                 <?php endforeach; ?>
             </div>

@@ -15,9 +15,9 @@ $user_id = (int) $_SESSION['user_id'];
 
 function user_can_manage(mysqli $conn, int $user_id): bool {
     $stmt = $conn->prepare(
-        "SELECT 1 FROM Users u
-         JOIN Roles r ON r.Role_ID = u.Role_ID
-         WHERE u.User_ID = ? AND r.Role_Name IN ('Owner', 'Admin')"
+        "SELECT 1 FROM users u
+         JOIN roles r ON r.role_id = u.role_id
+         WHERE u.user_id = ? AND r.role_name IN ('Owner', 'Admin')"
     );
     $stmt->bind_param("i", $user_id);
     $stmt->execute();
@@ -27,7 +27,7 @@ function user_can_manage(mysqli $conn, int $user_id): bool {
 }
 
 function simulation_exists(mysqli $conn, int $simulation_id): bool {
-    $stmt = $conn->prepare("SELECT 1 FROM Simulation WHERE Simulation_ID = ?");
+    $stmt = $conn->prepare("SELECT 1 FROM simulation WHERE simulation_id = ?");
     $stmt->bind_param("i", $simulation_id);
     $stmt->execute();
     $ok = $stmt->get_result()->num_rows > 0;
@@ -36,7 +36,7 @@ function simulation_exists(mysqli $conn, int $simulation_id): bool {
 }
 
 function first_version_id(mysqli $conn, int $simulation_id): ?int {
-    $stmt = $conn->prepare("SELECT MIN(Version_ID) AS v FROM Version WHERE Simulation_ID = ?");
+    $stmt = $conn->prepare("SELECT MIN(version_id) AS v FROM version WHERE simulation_id = ?");
     $stmt->bind_param("i", $simulation_id);
     $stmt->execute();
     $row = $stmt->get_result()->fetch_assoc();
@@ -66,14 +66,14 @@ if (isset($_POST['create_story'])) {
     try {
         $conn->begin_transaction();
 
-        $stmt = $conn->prepare("INSERT INTO Simulation (Industry_ID) VALUES (?)");
+        $stmt = $conn->prepare("INSERT INTO simulation (industry_id) VALUES (?)");
         $stmt->bind_param("i", $industry_id);
         $stmt->execute();
         $new_simulation_id = $conn->insert_id;
         $stmt->close();
 
         $stmt = $conn->prepare(
-            "INSERT INTO Version (Simulation_ID, Is_Published, Version_Language) VALUES (?, 'Unpublished', 'English')"
+            "INSERT INTO version (simulation_id, is_published, version_language) VALUES (?, 'Unpublished', 'English')"
         );
         $stmt->bind_param("i", $new_simulation_id);
         $stmt->execute();
@@ -81,7 +81,7 @@ if (isset($_POST['create_story'])) {
         $stmt->close();
 
         $stmt = $conn->prepare(
-            "INSERT INTO Pages (Version_ID, Page_Name, page_type) VALUES (?, 'Start', 'Start')"
+            "INSERT INTO pages (version_id, page_name, page_type) VALUES (?, 'Start', 'Start')"
         );
         $stmt->bind_param("i", $new_version_id);
         $stmt->execute();
@@ -165,7 +165,7 @@ $story_list = [];
 
             // $stmt = $conn->prepare("UPDATE Simulation SET Simulation_Description = ? WHERE Simulation_ID = ?");
             
-            $stmt = $conn->prepare("UPDATE Version SET Is_Published = ? WHERE Simulation_ID = ?");
+            $stmt = $conn->prepare("UPDATE version SET is_published = ? WHERE simulation_id = ?");
             $stmt->bind_param("si", $published, $id);
             $stmt->execute();
             $stmt->close();
@@ -187,10 +187,10 @@ $story_list = [];
     if(isset($_POST['delete_story_start'])) {
         $id = (int) $_POST['delete_story_start'];
         $stmt = $conn->prepare(
-            "SELECT s.Simulation_Description, i.Industry_Name
-            FROM Simulation s
-            JOIN Industry i ON i.Industry_ID = s.Industry_ID
-            WHERE s.Simulation_ID = ?"
+            "SELECT s.simulation_description, i.industry_name
+            FROM simulation s
+            JOIN industry i ON i.industry_id = s.industry_id
+            WHERE s.simulation_id = ?"
         );
         $stmt->bind_param("i", $id);
         $stmt->execute();
@@ -198,11 +198,11 @@ $story_list = [];
         $stmt->close();
 
         $stmt = $conn->prepare(
-            "SELECT s.Session_ID, s.Session_Name
-             FROM Simulation_to_Session sts
-             JOIN Sessions s ON s.Session_ID = sts.Session_ID
-             WHERE sts.Simulation_ID = ?
-             ORDER BY s.Session_Name"
+            "SELECT s.session_id, s.session_name
+             FROM simulation_to_session sts
+             JOIN sessions s ON s.session_id = sts.session_id
+             WHERE sts.simulation_id = ?
+             ORDER BY s.session_name"
         );
         $stmt->bind_param("i", $id);
         $stmt->execute();
@@ -217,8 +217,8 @@ $story_list = [];
                 <p>It is hosted by <?= count($linked_sessions) ?> session(s). Delete those sessions or switch them to another simulation first.</p>
                 <?php foreach ($linked_sessions as $ls): ?>
                     <p style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
-                        <span><?= htmlspecialchars($ls['Session_Name']) ?></span>
-                        <a class="btn btn-blue" href="SessionManagement.php?session_id=<?= (int) $ls['Session_ID'] ?>">See session</a>
+                        <span><?= htmlspecialchars($ls['session_name']) ?></span>
+                        <a class="btn btn-blue" href="SessionManagement.php?session_id=<?= (int) $ls['session_id'] ?>">See session</a>
                     </p>
                 <?php endforeach; ?>
                 <button type="button" class="btn" onclick="this.closest('dialog').close()">Close</button>
@@ -233,7 +233,7 @@ $story_list = [];
             <p class='warning'>Are you sure you want to delete this story? 
                 Deleted stories cannot be recovered.<br>
                 Story ID: <?=$id?><br>
-                Simulation: <?= htmlspecialchars($result['Industry_Name']) ?><br>
+                Simulation: <?= htmlspecialchars($result['industry_name']) ?><br>
                 </p>
             <input type="radio" name="delete_story" value="<?=$id?>">
             Yes, delete this story.<br>
@@ -251,7 +251,7 @@ $story_list = [];
         if ($story_id !== 'cancel') {
             $story_id = (int) $story_id;
 
-            $stmt = $conn->prepare("SELECT COUNT(*) AS n FROM Simulation_to_Session WHERE Simulation_ID = ?");
+            $stmt = $conn->prepare("SELECT COUNT(*) AS n FROM simulation_to_session WHERE simulation_id = ?");
             $stmt->bind_param("i", $story_id);
             $stmt->execute();
             $in_use = (int) $stmt->get_result()->fetch_assoc()['n'];
@@ -264,16 +264,16 @@ $story_list = [];
             } else {
                 try {
                     $conn->begin_transaction();
-                    $pages = "SELECT p.Page_ID FROM Pages p
-                        JOIN Version v ON v.Version_ID = p.Version_ID
+                    $pages = "SELECT p.page_id FROM pages p
+                        JOIN version v ON v.version_id = p.version_id
                         WHERE v.Simulation_ID = ?";
                     $statements = [
-                        "DELETE FROM Choice WHERE Page_ID IN ($pages)",
-                        "DELETE FROM Choice WHERE Next_Page_ID IN ($pages)",
-                        "DELETE FROM Page_Content WHERE Page_ID IN ($pages)",
-                        "DELETE FROM Pages WHERE Version_ID IN (SELECT Version_ID FROM Version WHERE Simulation_ID = ?)",
-                        "DELETE FROM Version WHERE Simulation_ID = ?",
-                        "DELETE FROM Simulation WHERE Simulation_ID = ?"
+                        "DELETE FROM choice WHERE page_id IN ($pages)",
+                        "DELETE FROM choice WHERE next_page_id IN ($pages)",
+                        "DELETE FROM page_content WHERE page_id IN ($pages)",
+                        "DELETE FROM pages WHERE version_id IN (SELECT version_id FROM version WHERE simulation_id = ?)",
+                        "DELETE FROM version WHERE simulation_id = ?",
+                        "DELETE FROM simulation WHERE simulation_id = ?"
                     ];
                     foreach ($statements as $sql) {
                         $stmt = $conn->prepare($sql);
@@ -295,21 +295,21 @@ $story_list = [];
     
 
     $stmt = $conn->prepare(
-        "SELECT s.Simulation_ID AS id,
-                (SELECT p.Page_Name
-                   FROM Pages p
-                   JOIN Version v ON v.Version_ID = p.Version_ID
-                  WHERE v.Simulation_ID = s.Simulation_ID
+        "SELECT s.simulation_id AS id,
+                (SELECT p.page_name
+                   FROM pages p
+                   JOIN version v ON v.version_id = p.version_id
+                  WHERE v.simulation_id = s.simulation_id
                     AND p.page_type = 'Start'
-                  ORDER BY v.Version_ID
+                  ORDER BY v.version_id
                   LIMIT 1) AS story_title,
-                i.Industry_Name,
-                EXISTS (SELECT 1 FROM Version v
-                        WHERE v.Simulation_ID = s.Simulation_ID
-                          AND v.Is_Published = 'Published') AS public
-         FROM Simulation s
-         JOIN Industry i ON i.Industry_ID = s.Industry_ID
-         ORDER BY s.Simulation_ID"
+                i.industry_name,
+                EXISTS (SELECT 1 FROM version v
+                        WHERE v.simulation_id = s.simulation_id
+                          AND v.is_published = 'Published') AS public
+         FROM simulation s
+         JOIN industry i ON i.industry_id = s.industry_id
+         ORDER BY s.simulation_id"
     );
     $stmt->execute();
     $story_list = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
@@ -317,11 +317,11 @@ $story_list = [];
 
     // Industries that don't have a simulation yet (for the Create dropdown)
     $industry_options = $conn->query(
-        "SELECT i.Industry_ID, i.Industry_Name
-         FROM Industry i
-         LEFT JOIN Simulation s ON s.Industry_ID = i.Industry_ID
-         WHERE s.Simulation_ID IS NULL
-         ORDER BY i.Industry_Name"
+        "SELECT i.industry_id, i.industry_name
+         FROM industry i
+         LEFT JOIN simulation s ON s.industry_id = i.industry_id
+         WHERE s.simulation_id IS NULL
+         ORDER BY i.industry_name"
     )->fetch_all(MYSQLI_ASSOC);
     ?>
 
@@ -341,7 +341,7 @@ $story_list = [];
         <!--Story ID-->
             <p> Story ID: <?php echo $story["id"]; ?> </p>
             <input type="hidden" name="story_id[<?php echo $i; ?>]" value="<?=$story["id"]?>">
-            <p> Industry: <?php echo htmlspecialchars($story["Industry_Name"]); ?> </p>
+            <p> Industry: <?php echo htmlspecialchars($story["industry_name"]); ?> </p>
             <!--Story Title-->
             <p> Story Title:
                 <span class="story-title-display"><?php echo htmlspecialchars($story["story_title"] ?? "Untitled"); ?></span>
@@ -372,8 +372,8 @@ $story_list = [];
         <label for="industry_id">Industry:</label>
         <select name="industry_id" id="industry_id">
             <?php foreach ($industry_options as $opt): ?>
-                <option value="<?= (int) $opt['Industry_ID'] ?>">
-                    <?= htmlspecialchars($opt['Industry_Name']) ?>
+                <option value="<?= (int) $opt['industry_id'] ?>">
+                    <?= htmlspecialchars($opt['industry_name']) ?>
                 </option>
             <?php endforeach; ?>
         </select>

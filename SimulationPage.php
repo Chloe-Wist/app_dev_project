@@ -14,7 +14,7 @@
     }
     
     // If accessed by an employee, ensure they have 
-    if (isset($_SESSION['user_id']) && ($_SESSION['role'] != 'Adimn' &&
+    if (isset($_SESSION['user_id']) && ($_SESSION['role'] != 'Admin' &&
         $_SESSION['role'] != 'Owner')) {
         echo "<p class='fail'>You do not have access</p>";
         die();
@@ -26,15 +26,19 @@
     // Outside user access
     if (isset($_SESSION['version_id'])) {
         // Ensures the session is open
-        $query = "SELECT Start_Date_Time, End_Date_Time
-            FROM Sessions JOIN version
+        $query = "SELECT start_date_time, end_date_time
+            FROM sessions JOIN version
             WHERE session_id = ".$_SESSION['session_id']
             ." AND is_published = 'Published'";
         $result = mysqli_fetch_assoc(mysqli_query($conn, $query));
 
         $currentTime = new DateTime();
-        $startTime = new DateTime($result["Start_Date_Time"]);
-        $endTime = new DateTime($result["End_Date_Time"]);
+        $startTime = isset($result["end_date_time"])?(new DateTime($result["start_date_time"])):
+            new DateTimeImmutable('yesterday');
+        // If no end time is set, the session has been manually activated, so endtime is set to tomorrow
+        // to ensure that the user is allowed to access
+        $endTime = isset($result["end_date_time"])?(new DateTime($result["end_date_time"])):
+            new DateTimeImmutable('tomorrow');
 
         if ($currentTime < $startTime) {
             $message = "This access code is not active yet.";
@@ -61,6 +65,12 @@
     // Variable Declaration-----------------------------------------------------------------------
     $version_id;
     $page_id;
+
+    // Button to go back if the user is an employee
+    if (isset($_SESSION['user_id'])) {
+        echo '<a id="back_to_sim_mgmt" 
+            href="SimulationManagement.php">Return to Simulation Management</a>';
+    }
 
     // A choice was clicked
     if (isset($_GET['page_id'])) {
