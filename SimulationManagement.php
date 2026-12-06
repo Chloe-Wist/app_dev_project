@@ -197,7 +197,35 @@ $story_list = [];
         $result = $stmt->get_result()->fetch_assoc();
         $stmt->close();
 
-        if ($result) {
+        $stmt = $conn->prepare(
+            "SELECT s.Session_ID, s.Session_Name
+             FROM Simulation_to_Session sts
+             JOIN Sessions s ON s.Session_ID = sts.Session_ID
+             WHERE sts.Simulation_ID = ?
+             ORDER BY s.Session_Name"
+        );
+        $stmt->bind_param("i", $id);
+        $stmt->execute();
+        $linked_sessions = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+        $stmt->close();
+
+        if ($linked_sessions) {
+            ?>
+            <dialog id="inUseDialog"
+                    style="max-width:480px;background:#fff;color:#111;border:2px solid #333;border-radius:8px;padding:20px;">
+                <h3 style="margin-top:0;">This simulation can't be deleted</h3>
+                <p>It is hosted by <?= count($linked_sessions) ?> session(s). Delete those sessions or switch them to another simulation first.</p>
+                <?php foreach ($linked_sessions as $ls): ?>
+                    <p style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
+                        <span><?= htmlspecialchars($ls['Session_Name']) ?></span>
+                        <a class="btn btn-blue" href="SessionManagement.php?session_id=<?= (int) $ls['Session_ID'] ?>">See session</a>
+                    </p>
+                <?php endforeach; ?>
+                <button type="button" class="btn" onclick="this.closest('dialog').close()">Close</button>
+            </dialog>
+            <script>document.getElementById('inUseDialog').showModal();</script>
+            <?php
+        } elseif ($result) {
         ?>
         <div class="card">
         <form method="POST" action="SimulationManagement.php">
@@ -245,7 +273,6 @@ $story_list = [];
                         "DELETE FROM Page_Content WHERE Page_ID IN ($pages)",
                         "DELETE FROM Pages WHERE Version_ID IN (SELECT Version_ID FROM Version WHERE Simulation_ID = ?)",
                         "DELETE FROM Version WHERE Simulation_ID = ?",
-                        "DELETE FROM Simulation_to_Session WHERE Simulation_ID = ?",
                         "DELETE FROM Simulation WHERE Simulation_ID = ?"
                     ];
                     foreach ($statements as $sql) {
