@@ -96,7 +96,9 @@ function generate_code(mysqli $conn): string {
 
 function parse_local(string $v): ?DateTime {
     $d = DateTime::createFromFormat('Y-m-d\TH:i', $v);
-    return $d ?: null;
+    if (!$d || $d->format('Y-m-d\TH:i') !== $v) return null;   // e.g. Feb 31
+    $year = (int) $d->format('Y');
+    return ($year >= 2000 && $year <= 2100) ? $d : null;
 }
 
 function session_state(DateTime $now, DateTime $start, ?DateTime $end): string {
@@ -155,7 +157,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     throw new RuntimeException("Session name is required (50 characters max).");
                 }
                 if (!$start || !$end) {
-                    throw new RuntimeException("Start and end times are required.");
+                    throw new RuntimeException("Enter a real start and end date and time.");
                 }
                 if ($end <= $start) {
                     throw new RuntimeException("The end time must be after the start time.");
@@ -211,6 +213,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $stmt->bind_param("ii", $sid, $simulation_id);
                 $stmt->execute();
                 $stmt->close();
+
+                $conn->commit();
 
                 flash('success', $existing ? "Session updated." : "Session created.");
                 break;
@@ -350,14 +354,15 @@ foreach ($conn->query("SELECT Session_ID, Simulation_ID FROM Simulation_to_Sessi
 }
 
 $where = $has_soft_delete ? "WHERE s.Deleted_At IS NULL" : "";
+$deleted_col = $has_soft_delete ? "s.Deleted_At" : "NULL AS Deleted_At";
+
 $rows = $conn->query(
     "SELECT s.Session_ID, s.Session_Name, s.Created_By, s.Passcode, s.Start_Date_Time,
             s.End_Date_Time, s.Event_ID, e.Event_Name, e.Manager_ID,
-            u.First_Name, u.Last_Name
+            u.First_Name, u.Last_Name, $deleted_col
     FROM Sessions s
     LEFT JOIN Event e ON e.Event_ID = s.Event_ID
     LEFT JOIN Users u ON u.User_ID = s.Created_By
-    $where
     ORDER BY s.Start_Date_Time DESC"
 )->fetch_all(MYSQLI_ASSOC);
 
@@ -367,12 +372,13 @@ foreach ($rows as $r) {
     $end   = $r['End_Date_Time'] ? new DateTime($r['End_Date_Time']) : null;
     $state = session_state($now, $start, $end);
     $ids   = $links[(int) $r['Session_ID']] ?? [];
+    sort($ids);
     $js_rows[] = [
         'id'          => (int) $r['Session_ID'],
         'name'        => $r['Session_Name'],
         'code'        => $r['Passcode'],
         'state'       => $state,
-        'active'      => $state === 'Active',
+        'active'      => empty($r['Deleted_At']) && $state === 'Active',
         'creator'     => trim(($r['First_Name'] ?? '') . ' ' . ($r['Last_Name'] ?? '')) ?: 'Unknown',
         'event_id'    => $r['Event_ID'] ? (int) $r['Event_ID'] : null,
         'event_name'  => $r['Event_Name'],
@@ -384,8 +390,10 @@ foreach ($rows as $r) {
         'end_time'    => $end ? $end->format('g:i A') : 'Not set',
         'timeframe'   => $start->format('M j, g:i A') . ' – ' . ($end ? $end->format('M j, g:i A') : 'no end'),
         'sim_id'      => $ids[0] ?? null,
-        'sim_name'    => isset($ids[0]) ? ($sim_names[$ids[0]] ?? 'Simulation ' . $ids[0]) : null,
+        'sim_names'   => array_values(array_map(fn($i) => $sim_names[$i] ?? 'Simulation ' . $i, $ids)),
         'can_edit'    => can_edit($r, $user_id, $role),
+        'deleted'     => !empty($r['Deleted_At']),
+        'deleted_at'  => !empty($r['Deleted_At']) ? (new DateTime($r['Deleted_At']))->format('M j, Y g:i A') : null,
     ];
 }
 
@@ -405,6 +413,7 @@ if ($has_soft_delete) {
 
 $prefill_event = (int) ($_GET['event_id'] ?? 0);
 $open_create   = $prefill_event > 0 && can_link_event($conn, $prefill_event, $user_id, $role);
+$open_session  = (int) ($_GET['session_id'] ?? 0);
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -442,6 +451,9 @@ $open_create   = $prefill_event > 0 && can_link_event($conn, $prefill_event, $us
         .sm-restore-row { display: flex; justify-content: space-between; align-items: center; gap: 10px;
                         padding: 8px 0; border-bottom: 1px solid #ccc; }
         @media (max-width: 520px) { .sm-grid { grid-template-columns: 1fr; } .sm-time { display: none; } }
+        .sm-tabs { display: flex; gap: 8px; margin: 12px 0; flex-wrap: wrap; }
+        .sm-tab.on { outline: 3px solid #1f8a3b; }
+        .sm-row form { margin: 0; }
     </style>
 </head>
 <body>
@@ -452,29 +464,53 @@ $open_create   = $prefill_event > 0 && can_link_event($conn, $prefill_event, $us
 
     <div class="page-container">
 
+        <div class="row">
+            <a class="btn btn-blue fixed-top-left" href="UserDashboard.php" aria-label="Back to dashboard">&larr; Back</a>
+        </div>
+
         <?php if ($flash): ?>
             <p class="<?= $flash['type'] === 'success' ? 'success' : 'fail' ?>"><?= h($flash['msg']) ?></p>
         <?php endif; ?>
 
         <div class="card"><h2 style="margin:0;color:#fff;">Sessions</h2></div>
 
+        <div class="sm-tabs">
+            <button type="button" class="btn sm-tab" data-tab="all">All</button>
+            <button type="button" class="btn sm-tab" data-tab="active">Active</button>
+            <button type="button" class="btn sm-tab" data-tab="inactive">Inactive</button>
+            <button type="button" class="btn sm-tab" data-tab="deleted">Deleted</button>
+        </div>
+
         <div class="card sm-list">
-            <?php if (!$js_rows): ?>
-                <p>No sessions yet. Click Create to make one.</p>
-            <?php endif; ?>
             <?php foreach ($js_rows as $i => $r): ?>
                 <div class="sm-row" tabindex="0" role="button" data-index="<?= $i ?>">
-                    <span class="sm-name"><?= h($r['name']) ?></span>
+                    <span class="sm-name">
+                        <?= h($r['name']) ?>
+                        <?php if (count($r['sim_names']) > 1): ?>
+                            <span title="Linked to <?= count($r['sim_names']) ?> simulations">⚠</span>
+                        <?php endif; ?>
+                    </span>
                     <span class="sm-time"><?= h($r['timeframe']) ?></span>
-                    <span class="sm-badge <?= $r['active'] ? 'on' : '' ?>"><?= $r['active'] ? 'Active' : 'Inactive' ?></span>
+                    <?php if ($r['deleted']): ?>
+                        <span class="sm-badge">Deleted <?= h($r['deleted_at']) ?></span>
+                        <?php if ($r['can_edit']): ?>
+                            <form method="POST" action="<?= h($self) ?>">
+                                <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_token']) ?>">
+                                <input type="hidden" name="action" value="restore_session">
+                                <input type="hidden" name="session_id" value="<?= (int) $r['id'] ?>">
+                                <button class="btn" type="submit">Restore</button>
+                            </form>
+                        <?php endif; ?>
+                    <?php else: ?>
+                        <span class="sm-badge <?= $r['active'] ? 'on' : '' ?>"><?= $r['active'] ? 'Active' : 'Inactive' ?></span>
+                    <?php endif; ?>
                 </div>
             <?php endforeach; ?>
+            <p id="sm-empty" style="display:none;"></p>
         </div>
 
         <div class="sm-actions">
-            <?php if ($has_soft_delete): ?>
-                <button class="btn" type="button" id="btnRestore">Restore</button>
-            <?php endif; ?>
+            <button class="btn" type="button" id="btnRestore">Restore</button>
             <button class="btn btn-green" type="button" id="btnCreate">Create</button>
         </div>
     </div>
@@ -519,6 +555,12 @@ $open_create   = $prefill_event > 0 && can_link_event($conn, $prefill_event, $us
                     <input type="hidden" name="session_id" class="sid">
                     <button class="btn" type="submit">New code</button>
                 </form>
+                <form method="POST" action="<?= h($self) ?>" id="f_restore">
+                    <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_token']) ?>">
+                    <input type="hidden" name="action" value="restore_session">
+                    <input type="hidden" name="session_id" class="sid">
+                    <button class="btn" type="submit">Restore</button>
+                </form>
                 <button class="btn" type="button" id="d_editBtn">Edit Info</button>
                 <button class="btn btn-blue" type="button" id="d_closeBtn">Close</button>
             </div>
@@ -541,13 +583,23 @@ $open_create   = $prefill_event > 0 && can_link_event($conn, $prefill_event, $us
             <div class="sm-grid">
                 <div>
                     <label for="f_start">Start (activation)</label>
-                    <input type="datetime-local" name="start" id="f_start" required>
+                    <input type="datetime-local" name="start" id="f_start" min="2000-01-01T00:00" max="2100-12-31T23:59" required>
                 </div>
                 <div>
                     <label for="f_end">End (expiration)</label>
-                    <input type="datetime-local" name="end" id="f_end" required>
+                    <input type="datetime-local" name="end" id="f_end" min="2000-01-01T00:00" max="2100-12-31T23:59" required>
                 </div>
             </div>
+
+            <label for="f_event">Linked event</label>
+            <select name="event_id" id="f_event">
+                <option value="0">None</option>
+                <?php foreach ($events as $ev): ?>
+                    <option value="<?= (int) $ev['Event_ID'] ?>">
+                        <?= h($ev['Event_Name']) ?> (<?= h($ev['Event_Date']) ?>)
+                    </option>
+                <?php endforeach; ?>
+            </select>
 
             <label for="f_sim">Simulation</label>
             <select name="simulation_id" id="f_sim" required>
@@ -556,6 +608,7 @@ $open_create   = $prefill_event > 0 && can_link_event($conn, $prefill_event, $us
                     <option value="<?= (int) $sim['Simulation_ID'] ?>"><?= h($sim['Industry_Name']) ?></option>
                 <?php endforeach; ?>
             </select>
+            <p id="f_simWarn" style="display:none;color:#b00;margin:6px 0 0;"></p>
 
             <label>Available simulations</label>
             <div class="sm-sims">
@@ -579,56 +632,63 @@ $open_create   = $prefill_event > 0 && can_link_event($conn, $prefill_event, $us
         </form>
     </dialog>
 
-    <!-- ============ Pop-up: restore ============ -->
-    <?php if ($has_soft_delete): ?>
-    <dialog class="sm-dialog" id="restoreDialog">
-        <h2 style="margin-top:0;">Restore</h2>
-        <?php if (!$deleted): ?>
-            <p>No deleted sessions you can restore.</p>
-        <?php endif; ?>
-        <?php foreach ($deleted as $d): ?>
-            <div class="sm-restore-row">
-                <span><?= h($d['Session_Name']) ?></span>
-                <span>Deleted <?= h((new DateTime($d['Deleted_At']))->format('M j, Y g:i A')) ?></span>
-                <form method="POST" action="<?= h($self) ?>">
-                    <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_token']) ?>">
-                    <input type="hidden" name="action" value="restore_session">
-                    <input type="hidden" name="session_id" value="<?= (int) $d['Session_ID'] ?>">
-                    <button class="btn" type="submit">Restore</button>
-                </form>
-            </div>
-        <?php endforeach; ?>
-        <div class="sm-foot" style="justify-content:flex-end;">
-            <button class="btn" type="button" id="restoreCancel">Cancel</button>
-        </div>
-    </dialog>
-    <?php endif; ?>
-
     <script>
         const SESSIONS = <?= json_encode($js_rows, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
         const PREFILL_EVENT = <?= $open_create ? $prefill_event : 0 ?>;
+        const OPEN_SESSION = <?= $open_session ?>;
+        const CAN_RESTORE = <?= $has_soft_delete ? 'true' : 'false' ?>;
 
         const $ = id => document.getElementById(id);
         const detail = $('detailDialog');
         const formDlg = $('formDialog');
         let current = null;
 
+        function groupOf(s) { return s.deleted ? 'deleted' : (s.active ? 'active' : 'inactive'); }
+
+        function showTab(tab) {
+            let shown = 0;
+            document.querySelectorAll('.sm-row').forEach(row => {
+                const g = groupOf(SESSIONS[row.dataset.index]);
+                const match = tab === 'all' ? g !== 'deleted' : g === tab;
+                row.style.display = match ? '' : 'none';
+                if (match) shown++;
+            });
+            document.querySelectorAll('.sm-tab').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+            const empty = $('sm-empty');
+            empty.style.display = shown ? 'none' : '';
+            empty.textContent = (tab === 'deleted' && !CAN_RESTORE)
+                ? 'Deleted sessions are only kept once the Deleted_At column is added to the Sessions table.'
+                : (tab === 'all' ? 'No sessions yet. Click Create to make one.' : 'No ' + tab + ' sessions.');
+        }
+
         function openDetail(i) {
             const s = SESSIONS[i];
             current = s;
             $('d_name').textContent = s.name;
             $('d_code').textContent = s.code;
-            $('d_status').textContent = s.active ? 'Active' : 'Inactive' + (s.state === 'Active' ? '' : ' (' + s.state.toLowerCase() + ')');
+            $('d_status').textContent = s.deleted ? 'Deleted ' + s.deleted_at
+                : (s.active ? 'Active' : 'Inactive (' + s.state.toLowerCase() + ')');
             $('d_creator').textContent = s.creator;
             $('d_event').textContent = s.event_name || 'None';
             $('d_date').textContent = s.date;
             $('d_times').textContent = s.start_time + ' to ' + s.end_time;
-            $('d_sims').textContent = s.sim_name || 'None';
+            let sims = s.sim_names.length ? s.sim_names.join(', ') : 'None';
+            if (s.sim_names.length > 1) sims += ' (⚠ ' + s.sim_names.length + ' linked; a session should host one. Use Edit Info to fix.)';
+            $('d_sims').textContent = sims;
             $('d_toggleBtn').textContent = s.active ? 'Deactivate' : 'Activate';
             document.querySelectorAll('#detailDialog .sid').forEach(el => el.value = s.id);
-            $('d_buttons').style.display = s.can_edit ? '' : 'none';
+
+            const editable = s.can_edit && !s.deleted;
+            ['f_delete', 'f_toggle', 'f_regen', 'd_editBtn'].forEach(id => $(id).style.display = editable ? '' : 'none');
+            $('f_restore').style.display = (s.deleted && s.can_edit) ? '' : 'none';
             $('d_noperm').style.display = s.can_edit ? 'none' : '';
             detail.showModal();
+        }
+
+        function checkTimes() {
+            const st = $('f_start'), en = $('f_end');
+            en.min = st.value || '2000-01-01T00:00';
+            en.setCustomValidity(st.value && en.value && en.value <= st.value ? 'The end must be after the start.' : '');
         }
 
         function openForm(s, eventId) {
@@ -638,32 +698,43 @@ $open_create   = $prefill_event > 0 && can_link_event($conn, $prefill_event, $us
             $('f_start').value = s ? s.start_local : '';
             $('f_end').value = s ? s.end_local : '';
             $('f_sim').value = s && s.sim_id ? s.sim_id : '';
+            $('f_event').value = s && s.event_id ? s.event_id : (eventId || 0);
             $('f_codeNote').style.display = s ? 'none' : '';
-            document.querySelectorAll('input[name="simulation_ids[]"]').forEach(cb => {
-                cb.checked = s ? s.sim_ids.includes(parseInt(cb.value, 10)) : false;
-            });
+
+            const warn = $('f_simWarn');
+            if (s && s.sim_names.length > 1) {
+                warn.textContent = 'This session is linked to ' + s.sim_names.length + ' simulations (' +
+                    s.sim_names.join(', ') + '). Pick the one it should host; saving removes the others.';
+                warn.style.display = '';
+            } else {
+                warn.style.display = 'none';
+            }
+            checkTimes();
             formDlg.showModal();
         }
 
         document.querySelectorAll('.sm-row').forEach(row => {
-            row.addEventListener('click', () => openDetail(row.dataset.index));
+            row.addEventListener('click', e => { if (!e.target.closest('form')) openDetail(row.dataset.index); });
             row.addEventListener('keydown', e => {
-                if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDetail(row.dataset.index); }
+                if (e.target === row && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openDetail(row.dataset.index); }
             });
         });
+        document.querySelectorAll('.sm-tab').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
 
         $('btnCreate').addEventListener('click', () => openForm(null, 0));
+        $('btnRestore').addEventListener('click', () => showTab('deleted'));
         $('d_closeBtn').addEventListener('click', () => detail.close());
         $('d_editBtn').addEventListener('click', () => { detail.close(); openForm(current, 0); });
         $('f_cancel').addEventListener('click', () => formDlg.close());
+        $('f_start').addEventListener('input', checkTimes);
+        $('f_end').addEventListener('input', checkTimes);
 
-        const btnRestore = $('btnRestore');
-        if (btnRestore) {
-            btnRestore.addEventListener('click', () => $('restoreDialog').showModal());
-            $('restoreCancel').addEventListener('click', () => $('restoreDialog').close());
-        }
-
+        showTab('all');
         if (PREFILL_EVENT) openForm(null, PREFILL_EVENT);
+        if (OPEN_SESSION) {
+            const idx = SESSIONS.findIndex(s => s.id === OPEN_SESSION);
+            if (idx >= 0) openDetail(idx);
+        }
     </script>
 </body>
 </html>
