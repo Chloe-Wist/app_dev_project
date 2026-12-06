@@ -82,6 +82,12 @@ if (isset($_POST['page_id']) && !isset($_POST['delete_page'])) {
     }
 }
 
+// If the back to simulation management button was pressed
+if (isset($_POST['back_to_sim_mgmt'])) {
+    header('Location: SimulationManagement.php');
+    exit;
+}
+
 // Creates a new choice
 if (isset($_POST['new_choice'])) {
     if ($_POST['page_type'] == 'End') {
@@ -185,8 +191,8 @@ if (isset($_POST['delete_page_id'])) {
 // their type is now 'orphaned'
 
 // Retrieves all pages with no parents
- $query = 
- "SELECT pages.page_id,
+$query = 
+"SELECT pages.page_id,
        SUM(CASE
            WHEN choice.next_page_id IS NOT NULL
                 AND choice.page_id = choice.next_page_id THEN 0

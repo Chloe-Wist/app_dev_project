@@ -18,9 +18,9 @@ class Choice {
         $result = mysqli_fetch_assoc(mysqli_query($conn, $query));
 
         // Sets the variables to store the information from the database
-        $text = isset($result['Choice_Text'])?$result['Choice_Text']:"";
-        $destination = $result['Next_Page_ID'];
-        $parent = $result['Page_ID'];
+        $text = isset($result['choice_text'])?$result['choice_text']:"";
+        $destination = $result['next_page_id'];
+        $parent = $result['page_id'];
 
 
         // Set the variables using the data retrieved from the database

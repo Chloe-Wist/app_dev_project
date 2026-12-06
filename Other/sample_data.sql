@@ -56,7 +56,7 @@ INSERT INTO simulation_to_session (session_id,simulation_id)
 VALUES (4, 1), (4, 2);
 
 INSERT INTO pages (version_id, page_type)
-VALUES (1, 'start'), (2, 'start');
+VALUES (1, 'start'), (2, 'start'), (3, 'start'), (4, 'start');
 
 
 

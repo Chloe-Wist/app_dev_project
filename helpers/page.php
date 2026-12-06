@@ -55,12 +55,12 @@ class Page {
         $query = "SELECT page_content_id, page_content FROM page_content 
             WHERE page_id = ".$page_id;
         $result = mysqli_query($conn, $query);
-
+       
         $content = [];
         while ($a = mysqli_fetch_assoc($result)) {
             $r = ['page_content_id' => $a['page_content_id'], 
                     'page_content' => $a['page_content']];
-            if (!in_array($content, $r)) {
+            if (!in_array($r, $content)) {
                 array_push($content, $r);
             }
         }

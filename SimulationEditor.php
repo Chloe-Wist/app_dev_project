@@ -106,9 +106,10 @@ else {
 ?>
 
     <!-- Floating action buttons bottom-right: Back (blue) above Save (green) -->
-        <div class="fab-container">
-            <button type="submit" name="save_edits" form="edit_page">Save Edits</button>
-        </div>
+    <div class="fab-container">
+        <button type="submit" name="save_edits" form="edit_page">Save Edits</button>
+    </div>
+    <button type="submit" name="back_to_sim_mgmt" form="edit_page">Return to Simulation Management</button>
 
 <!-- Return to previous prompt button -->
 
@@ -129,7 +130,7 @@ else {
                     '</a> ';
                 } 
                 else {
-                    echo "<p class='return_null'> This page has no destination</p>";
+                    echo "<p class='return_null'> This page has no previous page</p>";
                 }
             }
             echo "</div>";
@@ -160,7 +161,7 @@ else {
         <!-- Page content input --> 
         <textarea name="page_content[<?=$i?>]"
             placeholder="Type here..."><?php 
-            if ($current_page->content[$i]['page_content']) {
+            if ($current_page->content[$i]) {
                 echo ($current_page->content[$i]['page_content']); 
             }
         ?></textarea>
