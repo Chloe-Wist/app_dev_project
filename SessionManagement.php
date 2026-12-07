@@ -122,7 +122,7 @@ if (empty($_SESSION['csrf_token'])) {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 }
 
-$has_soft_delete = $conn->query("SHOW COLUMNS FROM sessions LIKE 'Deleted_At'")->num_rows > 0;
+$has_soft_delete = $conn->query("SHOW COLUMNS FROM sessions LIKE 'deleted_at'")->num_rows > 0;
 
 $all_sims = $conn->query(
     "SELECT sim.simulation_id, i.industry_name
@@ -657,7 +657,7 @@ $open_session  = (int) ($_GET['session_id'] ?? 0);
             const empty = $('sm-empty');
             empty.style.display = shown ? 'none' : '';
             empty.textContent = (tab === 'deleted' && !CAN_RESTORE)
-                ? 'Deleted sessions are only kept once the Deleted_At column is added to the Sessions table.'
+                ? 'Deleted sessions are only kept once the deleted_at column is added to the sessions table.'
                 : (tab === 'all' ? 'No sessions yet. Click Create to make one.' : 'No ' + tab + ' sessions.');
         }
 

@@ -49,11 +49,13 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
         $currentTime = new DateTime();
         $startTime = new DateTime($session["start_date_time"]);
-        $endTime = new DateTime($session["end_date_time"]);
+        $endTime = $session["end_date_time"] !== null
+            ? new DateTime($session["end_date_time"])
+            : null;
 
         if ($currentTime < $startTime) {
             $message = "This access code is not active yet.";
-        } elseif ($currentTime > $endTime) {
+        } elseif ($endTime !== null && $currentTime > $endTime) {
             $message = "This access code is no longer active.";
         } else {
             // Stores the valid session for use on following simulation pages

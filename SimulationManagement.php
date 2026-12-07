@@ -266,7 +266,7 @@ $story_list = [];
                     $conn->begin_transaction();
                     $pages = "SELECT p.page_id FROM pages p
                         JOIN version v ON v.version_id = p.version_id
-                        WHERE v.Simulation_ID = ?";
+                        WHERE v.simulation_id = ?";
                     $statements = [
                         "DELETE FROM choice WHERE page_id IN ($pages)",
                         "DELETE FROM choice WHERE next_page_id IN ($pages)",

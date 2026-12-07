@@ -30,7 +30,7 @@ $sessions = $conn->prepare(
      FROM sessions
      WHERE session_id = ?
         AND start_date_time <= NOW()
-        AND end_date_time >= NOW()"
+        AND (end_date_time IS NULL OR end_date_time >= NOW())"
 );
 
 $sessions->bind_param("i", $_SESSION["session_id"]);

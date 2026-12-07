@@ -33,18 +33,18 @@
         $result = mysqli_fetch_assoc(mysqli_query($conn, $query));
 
         $currentTime = new DateTime();
-        $startTime = isset($result["end_date_time"])?(new DateTime($result["start_date_time"])):
-            new DateTimeImmutable('yesterday');
-        // If no end time is set, the session has been manually activated, so endtime is set to tomorrow
-        // to ensure that the user is allowed to access
-        $endTime = isset($result["end_date_time"])?(new DateTime($result["end_date_time"])):
-            new DateTimeImmutable('tomorrow');
+        $startTime = new DateTime($result["start_date_time"]);
+
+        // A session with no end time does not expire
+        $endTime = $result["end_date_time"] !== null
+            ? new DateTime($result["end_date_time"])
+            : null;
 
         if ($currentTime < $startTime) {
             $message = "This access code is not active yet.";
             echo "<a href='SimulationLanding.php'>Exit</a>";
             die();
-        } elseif ($currentTime > $endTime) {
+        } elseif ($endTime !== null && $currentTime > $endTime) {
             $message = "This access code is no longer active.";
             echo "<a href='SimulationLanding.php'>Exit</a>";
             die();

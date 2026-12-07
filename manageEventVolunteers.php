@@ -238,11 +238,11 @@ try {
                 // but during the availability time
                 $user_start_time = new DateTime(
                     $event_start_time->format('m/d/Y')
-                    ." ".$d['Start_Time']);
+                    ." ".$d['start_time']);
 
                 $user_end_time = new DateTime(
                     $event_end_time->format('m/d/Y')
-                    ." ".$d['End_Time']);
+                    ." ".$d['end_time']);
 
                 // If the event happens within a user's availability,
                 // mark them as available

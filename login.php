@@ -28,7 +28,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 		$stmt = $conn->prepare(
 			'SELECT user_id, password_hash, role_name
 			FROM users JOIN roles
-			ON users.role_id = roles.Role_ID
+			ON users.role_id = roles.role_id
 			WHERE username = ?'
 		);
 		$stmt->bind_param("s", $username);
