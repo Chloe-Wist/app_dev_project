@@ -25,6 +25,36 @@ if (!isset($_SESSION["user_id"])) {
 
 $message = "";
 
+// Stores the availability period being edited
+$editAvailability = null;
+
+// Gets the selected availability period for editing
+if (isset($_GET["edit"])) {
+    $availabilityID = $_GET["edit"];
+
+    $availability = $conn->prepare(
+        "SELECT availability_id, day, start_time, end_time
+         FROM availability
+         WHERE availability_id = ?
+            AND user_id = ?"
+    );
+
+    $availability->bind_param(
+        "ii",
+        $availabilityID,
+        $_SESSION["user_id"]
+    );
+
+    $availability->execute();
+    $editAvailability = $availability->get_result()->fetch_assoc();
+    $availability->close();
+
+    if (!$editAvailability) {
+        header("Location: Availability.php");
+        exit();
+    }
+}
+
 // Processes availability changes when a form is submitted
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
@@ -79,6 +109,73 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                     $day,
                     $startTime,
                     $endTime
+                );
+
+                $availability->execute();
+                $availability->close();
+
+                header("Location: Availability.php");
+                exit();
+            }
+        }
+    }
+
+    // Edits an existing availability period
+    elseif ($_POST["action"] == "edit") {
+        if (!$editAvailability) {
+            header("Location: Availability.php");
+            exit();
+        }
+
+        $availabilityID = $editAvailability["availability_id"];
+        $day = $editAvailability["day"];
+        $startTime = $_POST["start_time"];
+        $endTime = $_POST["end_time"];
+
+        if ($endTime <= $startTime) {
+            $message = "End time must be later than start time.";
+        } else {
+            // Checks whether the edited availability overlaps another period
+            $overlap = $conn->prepare(
+                "SELECT availability_id
+                FROM availability
+                WHERE user_id = ?
+                    AND day = ?
+                    AND start_time < ?
+                    AND end_time > ?
+                    AND availability_id != ?"
+            );
+
+            $overlap->bind_param(
+                "isssi",
+                $userID,
+                $day,
+                $endTime,
+                $startTime,
+                $availabilityID
+            );
+
+            $overlap->execute();
+            $overlapResults = $overlap->get_result();
+            $overlap->close();
+
+            if ($overlapResults->num_rows > 0) {
+                $message = "This availability overlaps an existing period.";
+            } else {
+                // Updates the availability period in the database
+                $availability = $conn->prepare(
+                    "UPDATE availability
+                    SET start_time = ?, end_time = ?
+                    WHERE availability_id = ?
+                        AND user_id = ?"
+                );
+
+                $availability->bind_param(
+                    "ssii",
+                    $startTime,
+                    $endTime,
+                    $availabilityID,
+                    $userID
                 );
 
                 $availability->execute();
@@ -159,7 +256,9 @@ $availability->close();
     <div class="page">
 
         <main class="availability">
-            <h1>Add Availability</h1>
+            <h1>
+                <?php echo $editAvailability ? "Edit Availability" : "Add Availability"; ?>
+            </h1>
             <p>Enter and manage your weekly availability.</p>
 
             <?php if (!empty($message)): ?>
@@ -168,28 +267,38 @@ $availability->close();
                 </div>
             <?php endif; ?>
 
-            <form method="POST" action="Availability.php">
+            <form method="POST"
+                action="Availability.php<?php echo $editAvailability ? "?edit=" . $editAvailability["availability_id"] : ""; ?>">
                 <input type="hidden" name="csrf_token"
                     value="<?php echo htmlspecialchars(get_csrf_token()); ?>">
                     
-                <input type="hidden" name="action" value="add">
+                <input type="hidden" name="action"
+                    value="<?php echo $editAvailability ? "edit" : "add"; ?>">
+
                 <label for="day">Day</label>
-                <select id="day" name="day" required>
-                    <option value="">Select a day</option>
-                    <option value="Monday">Monday</option>
-                    <option value="Tuesday">Tuesday</option>
-                    <option value="Wednesday">Wednesday</option>
-                    <option value="Thursday">Thursday</option>
-                    <option value="Friday">Friday</option>
-                    <option value="Saturday">Saturday</option>
-                    <option value="Sunday">Sunday</option>
-                </select>
+                <?php if ($editAvailability): ?>
+                    <input type="text" id="day"
+                        value="<?php echo htmlspecialchars($editAvailability["day"]); ?>"
+                        disabled>
+                <?php else: ?>
+                    <select id="day" name="day" required>
+                        <option value="">Select a day</option>
+                        <option value="Monday">Monday</option>
+                        <option value="Tuesday">Tuesday</option>
+                        <option value="Wednesday">Wednesday</option>
+                        <option value="Thursday">Thursday</option>
+                        <option value="Friday">Friday</option>
+                        <option value="Saturday">Saturday</option>
+                        <option value="Sunday">Sunday</option>
+                    </select>
+                <?php endif; ?>
 
                 <label for="start_time">Start Time</label>
                 <input
                     type="time"
                     id="start_time"
                     name="start_time"
+                    value="<?php echo $editAvailability ? date("H:i", strtotime($editAvailability["start_time"])) : ""; ?>"
                     required
                 >
 
@@ -198,12 +307,17 @@ $availability->close();
                     type="time"
                     id="end_time"
                     name="end_time"
+                    value="<?php echo $editAvailability ? date("H:i", strtotime($editAvailability["end_time"])) : ""; ?>"
                     required
                 >
 
                 <button class="button-primary" type="submit">
-                    Add Availability
+                    <?php echo $editAvailability ? "Save Changes" : "Add Availability"; ?>
                 </button>
+
+                <?php if ($editAvailability): ?>
+                    <a href="Availability.php">Cancel</a>
+                <?php endif; ?>
             </form>
 
             <h2>Your Availability</h2>
@@ -232,6 +346,10 @@ $availability->close();
                                     <?php echo date("g:i A", strtotime($row["end_time"])); ?>
                                 </td>
                                 <td>
+                                    <a href="Availability.php?edit=<?php echo $row["availability_id"]; ?>">
+                                        Edit
+                                    </a>
+
                                     <form method="POST" action="Availability.php">
                                         <input type="hidden" name="csrf_token"
                                             value="<?php echo htmlspecialchars(get_csrf_token()); ?>">

@@ -40,6 +40,13 @@
     margin: 0 auto 36px;
 }
 
+/* Read-only day field */
+.availability input:disabled {
+    background-color: #f1f5f9;
+    color: #64748b;
+    cursor: default;
+}
+
 /* Availability table heading */
 .availability h2 {
     margin-top: 0;
@@ -67,9 +74,43 @@
     font-weight: 600;
 }
 
+/* Edit button */
+.availability td a {
+    display: inline-block;
+    padding: 8px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background-color: #ffffff;
+    color: #243b63;
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+/* Edit button hover */
+.availability td a:hover {
+    background-color: #f1f5f9;
+}
+
+/* Cancel link */
+.availability > form > a {
+    display: block;
+    margin-top: 12px;
+    text-align: center;
+    color: #64748b;
+    font-size: 14px;
+    text-decoration: none;
+}
+
+/* Cancel link hover */
+.availability > form > a:hover {
+    text-decoration: underline;
+}
+
 /* Delete form */
 .availability td form {
-    display: block;
+    display: inline-block;
+    margin: 0;
 }
 
 /* Delete button */

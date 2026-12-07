@@ -60,7 +60,12 @@ if ($tab === "invited") {
             ORDER BY event_details.event_date ASC, event_details.start_time ASC";
 } elseif ($tab === "yourareas") {
     // Gets upcoming events assigned to the user's areas
-    $sql = "SELECT DISTINCT event_details.*, location.*, event_signup.status
+    $sql = "SELECT DISTINCT event_details.*, location.*, event_signup.status,
+                (SELECT GROUP_CONCAT(area.area_name ORDER BY area.area_name SEPARATOR ', ')
+                FROM event_to_area
+                JOIN area
+                    ON event_to_area.area_id = area.area_id
+                WHERE event_to_area.event_id = event_details.event_id) AS area_names
             FROM event_details
             JOIN location
                 ON event_details.location_id = location.location_id
@@ -76,7 +81,12 @@ if ($tab === "invited") {
             ORDER BY event_details.event_date ASC, event_details.start_time ASC";
 } elseif ($tab === "all") {
     // Gets all upcoming events
-    $sql = "SELECT event_details.*, location.*, event_signup.status
+    $sql = "SELECT event_details.*, location.*, event_signup.status,
+                (SELECT GROUP_CONCAT(area.area_name ORDER BY area.area_name SEPARATOR ', ')
+                FROM event_to_area
+                JOIN area
+                    ON event_to_area.area_id = area.area_id
+                WHERE event_to_area.event_id = event_details.event_id) AS area_names
             FROM event_details
             JOIN location
                 ON event_details.location_id = location.location_id
@@ -200,6 +210,17 @@ $result = $stmt->get_result();
                                 <p>
                                     <?php echo htmlspecialchars($event["address"]); ?>
                                 </p>
+
+                                <?php
+                                // Displays the event's areas on the Your Areas and All Events tabs
+                                if ($tab === "yourareas" || $tab === "all") {
+                                    ?>
+                                    <p>
+                                        Areas: <?php echo htmlspecialchars($event["area_names"] ?? "None"); ?>
+                                    </p>
+                                    <?php
+                                }
+                                ?>
                             </div>
 
                             <?php
