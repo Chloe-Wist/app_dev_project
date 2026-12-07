@@ -35,8 +35,6 @@ window.addEventListener("load", () => {
     const currentDate = now.toISOString().split('T')[0];
     const currentTime = now.toTimeString().substring(0, 5);
 
-    console.log(is_new_event);
-
     // Performs form validation
     const validateForm = () => {
         console.log("Validating form");
@@ -217,39 +215,6 @@ window.addEventListener("load", () => {
         console.log("Finished validation");
         return [isValid, errorMessage];
     };
-
-    // Saves form data and then loads the session page 
-    if (document.getElementById("edit_session")) {
-        document.getElementById('edit_session').addEventListener('click', async (event) => {
-
-            const form = document.getElementById("edit_event");
-            
-            let [isValid, errorMessage] = validateForm();
-            if (!isValid) {
-                event.preventDefault();
-                const error = document.getElementById("error")
-                error.value = errorMessage;
-                error.hidden = false;
-            }
-            else {
-                try {
-                    // Send the form data in the background
-                    const formData = new FormData(form);
-                    await fetch(form.action, {
-                        method: form.method,
-                        body: formData
-                    });
-
-                    // Go to session
-                    let event_id = document.getElementById("event_id").value;
-                    window.location.href='sessionManagement.php?event_id=' + event_id;
-                } 
-                catch (error) {
-                    console.error('Form submission failed:', error);
-                }
-            }
-        });
-    }
 
     // Enables editing the current location
     if (edit_button) {

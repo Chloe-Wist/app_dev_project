@@ -326,14 +326,14 @@ if ((isset($_GET['event_id']) || isset($_GET['new_event']))
         <p>Placeholder for document upload</p>
         <?php
 
-        // TODO ensure this works with session page
+        // Connection to session page
         if (isset($e) && $e->sessions) {
-            echo '<button type="button" id="edit_session">View Session</button>';
-            // echo '<input type="hidden" id="session_id" name="session_id" value="'.$e->$session.'">';
+            echo '<button type="submit" name="edit_session" id="edit_session">View Session</button>';
+            echo '<input type="hidden" id="session_id" name="session_id" value="'.$e->sessions.'">';
         } 
         else {
             echo '<p class="session">No session</p>';
-            echo '<button type="button" id="new_session">Create a session</button>';
+            echo '<button type="submit" name="new_session" id="new_session">Create a session</button>';
         }
         echo '<p hidden id="error"></p>';
         echo '<button type="submit" id="submit_event_changes">Save</button>';
@@ -445,9 +445,9 @@ else {
             echo "</div>";
 
             if ($e->sessions) {
-                echo '<a id="view_session" href="SessionManagement.php?session_id='.$e->$session.'"
+                echo '<a id="view_session" href="SessionManagement.php?session_id='.$e->sessions.'"
                     class="session">Session</a>';
-                echo '<input type="hidden" id="session_id" name="session_id" value="'.$e->$session.'">';
+                echo '<input type="hidden" id="session_id" name="session_id" value="'.$e->sessions.'">';
             } 
             else {
                 echo '<p class="session">No session</p>';

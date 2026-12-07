@@ -187,4 +187,10 @@ else if (isset($_POST['event_id'])) {
         return;
     }
 }
+
+// If a session is being edited
+if (isset($_POST['new_session']) || isset($_POST['edit_session'])) {
+    header("Location: SessionManagement.php?event_id=".$_POST['event_id']);
+    exit;
+}
 ?>
