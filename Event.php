@@ -81,6 +81,24 @@ $address_url = "https://www.google.com/search?q=" . urlencode($address);
 // Gets the user's current RSVP status
 $status = $event["status"] ?? "No Reply";
 
+// Gets the users who have signed up for the event
+$sql = "SELECT users.first_name, users.last_name
+        FROM event_signup
+        JOIN users
+            ON event_signup.user_id = users.user_id
+        WHERE event_signup.event_id = ?
+            AND event_signup.status = 'Yes'
+        ORDER BY users.first_name, users.last_name";
+
+$stmt = $conn->prepare($sql);
+$stmt->bind_param("i", $event_id);
+$stmt->execute();
+
+$attendees = $stmt->get_result();
+$attendee_count = $attendees->num_rows;
+
+$stmt->close();
+
 // Handles RSVP submissions
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
@@ -203,12 +221,57 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     </p>
                 <?php } ?>
 
+                <p>
+                    <strong>Attendees:</strong>
+                    <?php echo $attendee_count; ?>
+                    <button type="button" class="view-attendees" id="view-attendees">
+                        View attendees
+                    </button>
+                </p>
+
                 <h2>Description</h2>
                 <p>
                     <?php echo htmlspecialchars($event["event_description"]); ?>
                 </p>
             </section>
+
+            <dialog id="attendees-dialog">
+                <h2>Attendees (<?php echo $attendee_count; ?>)</h2>
+
+                <?php if ($attendee_count === 0) { ?>
+                    <p>No one has signed up yet.</p>
+                <?php } else { ?>
+                    <ul>
+                        <?php while ($attendee = $attendees->fetch_assoc()) { ?>
+                            <li>
+                                <?php echo htmlspecialchars(
+                                    $attendee["first_name"] . " " . $attendee["last_name"]
+                                ); ?>
+                            </li>
+                        <?php } ?>
+                    </ul>
+                <?php } ?>
+
+                <button type="button" id="close-attendees">Close</button>
+            </dialog>
         </main>
     </div>
+
+<script>
+    const attendeesDialog = document.getElementById("attendees-dialog");
+    const viewAttendees = document.getElementById("view-attendees");
+    const closeAttendees = document.getElementById("close-attendees");
+
+    // Opens the attendees popup
+    viewAttendees.addEventListener("click", function() {
+        attendeesDialog.showModal();
+    });
+
+    // Closes the attendees popup
+    closeAttendees.addEventListener("click", function() {
+        attendeesDialog.close();
+    });
+</script>
+
 </body>
 </html>

@@ -119,3 +119,77 @@
 .event-details a {
     color: #35658c;
 }
+
+/* View attendees button */
+.view-attendees {
+    margin-left: 10px;
+    padding: 5px 10px;
+    background-color: #e2e8f0;
+    color: #203858;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.view-attendees:hover {
+    background-color: #cbd5e1;
+}
+
+/* Attendees popup */
+#attendees-dialog {
+    width: 350px;
+    max-width: 90%;
+    max-height: 80vh;
+    box-sizing: border-box;
+    margin: auto;
+    padding: 25px;
+    background-color: #fff;
+    border: none;
+    border-radius: 10px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+    color: #203858;
+}
+
+/* Darkens the background behind the popup */
+#attendees-dialog::backdrop {
+    background-color: rgba(0, 0, 0, 0.4);
+}
+
+/* Popup heading */
+#attendees-dialog h2 {
+    font-size: 20px;
+    margin: 0 0 15px;
+}
+
+/* Attendee list */
+#attendees-dialog ul {
+    list-style: none;
+    padding: 0;
+    margin: 0 0 20px;
+    max-height: 300px;
+    overflow-y: auto;
+}
+
+#attendees-dialog li {
+    padding: 10px 0;
+    border-bottom: 1px solid #e2e8f0;
+    font-size: 15px;
+}
+
+/* Close button */
+#close-attendees {
+    display: block;
+    width: 100%;
+    padding: 10px;
+    background-color: #203858;
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+#close-attendees:hover {
+    background-color: #35658c;
+}
