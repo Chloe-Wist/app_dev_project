@@ -9,7 +9,7 @@
 
     $servername = '127.0.0.1';
     $dbuser = "root";
-    $dbpassword = "password";
+    $dbpassword = "";
     $dbname = "erd";
 
     // MessiahCapstone_2026 (password on Hostinger)
