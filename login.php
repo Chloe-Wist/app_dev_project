@@ -26,23 +26,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 		$message = "Please enter username and password.";
 	} else {
 		$stmt = $conn->prepare(
-			'SELECT user_id, password_hash, role_name
+			'SELECT user_id, password_hash, role_name, active_user
 			FROM users JOIN roles
 			ON users.role_id = roles.role_id
 			WHERE username = ?'
 		);
 		$stmt->bind_param("s", $username);
 		$stmt->execute();
-		$stmt->bind_result($uid, $hash, $role);
+		$stmt->bind_result($uid, $hash, $role, $active);
 		if ($stmt->fetch()) {
 			if (password_verify($password, $hash)) {
-				// Harden session: regenerate ID on login
-				session_regenerate_id(true);
-				$_SESSION['user_id'] = $uid;
-				$_SESSION['username'] = $username;
-				$_SESSION['role'] = $role;
-				header("Location: UserDashboard.php");
-				exit;
+				if(!$active) {
+					$message = "This account has been deactivated. Contact an administrator.";
+				}
+				else {
+					// Harden session: regenerate ID on login
+					session_regenerate_id(true);
+					$_SESSION['user_id'] = $uid;
+					$_SESSION['username'] = $username;
+					$_SESSION['role'] = $role;
+					header("Location: UserDashboard.php");
+					exit;
+				}
 			} else {
 				$message = "Invalid login credentials.";
 			}

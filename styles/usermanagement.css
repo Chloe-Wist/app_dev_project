@@ -286,3 +286,32 @@
 /* ---------- Create Account form (inside <details>) reuses the popup field styles ---------- */
 .user-management > details > form.create-form { display: block; }
 .create-form .edit-grid { margin-top: 12px; }
+
+/* Tabs */
+.user-management .tabs {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 14px;
+    border-bottom: 2px solid #e5e8ee;
+}
+.user-management .tabs a {
+    padding: 8px 18px;
+    margin-bottom: -2px;
+    font-weight: 600;
+    color: #6b7280;
+    text-decoration: none;
+    border-bottom: 2px solid transparent;
+    border-radius: 8px 8px 0 0;
+}
+.user-management .tabs a:hover { color: #1e40af; background: #f3f7fd; }
+.user-management .tabs a.tab-active { color: #1e40af; border-bottom-color: #3b82f6; }
+
+/* Two buttons side by side in the popup's bottom strip */
+.edit-dialog .zone-buttons { display: flex; gap: 8px; }
+.edit-dialog .delete-zone form { margin: 0; }
+
+/* Deactivate is orange, Reactivate is green (Delete stays red) */
+.user-management form:has(input[value="deactivate_user"]) button { background: #d97706; }
+.user-management form:has(input[value="deactivate_user"]) button:hover { background: #b45309; }
+.user-management form:has(input[value="reactivate_user"]) button { background: #16a34a; }
+.user-management form:has(input[value="reactivate_user"]) button:hover { background: #15803d; }

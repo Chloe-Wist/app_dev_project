@@ -21,13 +21,13 @@ if (!isset($_SESSION['user_id'])) {
 $myId = (int) $_SESSION['user_id'];
 
 // Look up my role in the database (not the session), so role changes apply immediately
-$stmt = $conn->prepare('SELECT r.Role_Name FROM Users u JOIN Roles r ON r.Role_ID = u.Role_ID WHERE u.User_ID = ?');
+$stmt = $conn->prepare('SELECT r.role_name FROM users u JOIN roles r ON r.role_id = u.role_id WHERE u.user_id = ? AND u.active_user = 1');
 $stmt->bind_param("i", $myId);
 $stmt->execute();
 $row = $stmt->get_result()->fetch_assoc();
 $stmt->close();
 
-$myRole = $row['Role_Name'] ?? null;
+$myRole = $row['role_name'] ?? null;
 if (!in_array($myRole, ['Owner', 'Admin'], true)) {
     header('Location: UserDashboard.php');
     exit('Only Owners and Admins can access this page.');
@@ -39,13 +39,13 @@ if (empty($_SESSION['csrf_token'])) {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 }
 
-const Employee_Roles = ['Facilitator', 'Volunteer'];
+const Employee_roles = ['Facilitator', 'Volunteer'];
 
 // Can the logged-in user manage this target user?
-function can_Manage(mysqli $conn, bool $isOwner, int $myID, int $targetId): bool {
+function can_Manage(mysqli $conn, bool $isOwner, int $myId, int $targetId): bool {
     // find the target's role name (no row = user doesn't exist)
-    $stmt = $conn->prepare("SELECT Roles.Role_Name FROM Users JOIN Roles on Users.Role_ID = Roles.Role_ID 
-    WHERE Users.User_Id = ?");
+    $stmt = $conn->prepare("SELECT roles.role_name FROM users JOIN roles on users.role_id = roles.role_id 
+    WHERE users.user_id = ?");
     $stmt->bind_param("i",$targetId);
     $stmt->execute();
     $row = $stmt->get_result()->fetch_assoc();
@@ -58,46 +58,61 @@ function can_Manage(mysqli $conn, bool $isOwner, int $myID, int $targetId): bool
     if($isOwner) {
         return true;
     } 
-    // Admin rules: not yourself, only employee roles, only users who share an Area
-    if($targetId == $myID) {
+    // Admin rules: not yourself, only employee roles, only users who share an area
+    if($targetId == $myId) {
         return false;
     }
-    if(!in_array($row['Role_Name'],Employee_Roles,true)) {
+    if(!in_array($row['role_name'],Employee_roles,true)) {
         return false;
     }
 
-    $stmt = $conn->prepare("SELECT 1 FROM User_to_Area a JOIN User_to_Area b on a.Area_ID = b.Area_ID WHERE a.User_ID = ? and b.User_ID = ? LIMIT 1");
-    $stmt->bind_param("ii",$myID,$targetId);
+    $stmt = $conn->prepare("SELECT 1 FROM user_to_area a JOIN user_to_area b on a.area_id = b.area_id WHERE a.user_id = ? and b.user_id = ? LIMIT 1");
+    $stmt->bind_param("ii",$myId,$targetId);
     $stmt->execute();
-    $sharesArea = $stmt->get_result()->num_rows > 0;
+    $sharesarea = $stmt->get_result()->num_rows > 0;
     $stmt->close();
-    return $sharesArea;
+    return $sharesarea;
 }
 
-$roles = $conn->query('SELECT Role_ID, Role_Name FROM Roles ORDER BY Role_ID')->fetch_all(MYSQLI_ASSOC);
-$areas = $conn->query('SELECT Area_ID, Area_Name FROM Area ORDER BY Area_Name')->fetch_all(MYSQLI_ASSOC);
 
-// Owners can use every Area. Admins only the Areas they belong to.
-$stmt = $conn->prepare('SELECT Area_ID FROM User_to_Area WHERE User_ID = ?');
+function get_target_info(mysqli $conn, int $targetId): array {
+    $stmt = $conn->prepare(
+        "SELECT (SELECT COUNT(*) FROM users u JOIN roles r ON r.role_id = u.role_id
+                 WHERE r.role_name = 'Owner' AND u.active_user = 1) AS active_owner_count,
+                (SELECT r.role_name FROM users u JOIN roles r ON r.role_id = u.role_id WHERE u.user_id = ?) AS target_role,
+                (SELECT u.active_user FROM users u WHERE u.user_id = ?) AS target_active"
+    );
+    $stmt->bind_param("ii", $targetId, $targetId);
+    $stmt->execute();
+    $info = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+    return $info ?? [];
+}
+
+$roles = $conn->query('SELECT role_id, role_name FROM roles ORDER BY role_id')->fetch_all(MYSQLI_ASSOC);
+$areas = $conn->query('SELECT area_id, area_name FROM area ORDER BY area_name')->fetch_all(MYSQLI_ASSOC);
+
+// Owners can use every area. Admins only the areas they belong to.
+$stmt = $conn->prepare('SELECT area_id FROM user_to_area WHERE user_id = ?');
 $stmt->bind_param("i", $myId);
 $stmt->execute();
-$myAreaIds = array_map('intval', array_column($stmt->get_result()->fetch_all(MYSQLI_ASSOC), 'Area_ID'));
+$myAreaIds = array_map('intval', array_column($stmt->get_result()->fetch_all(MYSQLI_ASSOC), 'area_id'));
 $stmt->close();
 
 $manageableAreas = $isOwner
     ? $areas
-    : array_values(array_filter($areas, fn($a) => in_array((int) $a['Area_ID'], $myAreaIds, true)));
+    : array_values(array_filter($areas, fn($a) => in_array((int) $a['area_id'], $myAreaIds, true)));
 
 // Owners can create any role. Admins only the employee roles.
-$creatableRoles = $isOwner
+$creatableroles = $isOwner
     ? $roles
-    : array_values(array_filter($roles, fn($r) => in_array($r['Role_Name'], Employee_Roles, true)));
+    : array_values(array_filter($roles, fn($r) => in_array($r['role_name'], Employee_roles, true)));
 
 // ---------- Handle form submissions (runs BEFORE the users are loaded) ----------
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $action = $_POST['action'] ?? '';
-    $adminActions = ['save_user', 'create_user', 'delete_user'];
+    $adminActions = ['save_user', 'create_user', 'delete_user', 'deactivate_user', 'reactivate_user'];
 
     if (!$isOwner && !in_array($action, $adminActions, true)) {
         http_response_code(403);
@@ -126,7 +141,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $newPassword = $_POST['new_password'] ?? '';
             $roleId      = (int) ($_POST['role_id'] ?? 0);
 
-            $validAreaIds = array_map('intval', array_column($manageableAreas, 'Area_ID'));
+            $validAreaIds = array_map('intval', array_column($manageableAreas, 'area_id'));
             $areaIds = array_unique(array_filter(
                 array_map('intval', (array) ($_POST['area_ids'] ?? [])),
                 fn($id) => in_array($id, $validAreaIds, true)
@@ -136,25 +151,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $newRoleName = null;
             if ($isOwner) {
                 foreach ($roles as $role) {
-                    if ((int) $role['Role_ID'] === $roleId) {
-                        $newRoleName = $role['Role_Name'];
+                    if ((int) $role['role_id'] === $roleId) {
+                        $newRoleName = $role['role_name'];
                     }
                 }
             }
-            $stmt = $conn->prepare(
-                "SELECT (SELECT COUNT(*) FROM Users u JOIN Roles r ON r.Role_ID = u.Role_ID WHERE r.Role_Name = 'Owner') AS owner_count,
-                        (SELECT r.Role_Name FROM Users u JOIN Roles r ON r.Role_ID = u.Role_ID WHERE u.User_ID = ?) AS target_role"
-            );
-            $stmt->bind_param("i", $targetId);
-            $stmt->execute();
-            $info = $stmt->get_result()->fetch_assoc();
-            $stmt->close();
+            $info = get_target_info($conn,$targetId);
 
-            if ($first === '' || $last === '' || $phone === '') {
+            if((int) $info['target_active'] !== 1) {
+                $message = "Deactivated accounts can't be edited.";
+            }
+            elseif ($first === '' || $last === '' || $phone === '') {
                 $message = "Please fill in every field.";
             }
             elseif (!preg_match('/^[A-Za-z0-9_]{3,20}$/', $username)) {
-                $message = "Username must be 3-20 letters, numbers or underscores.";
+                $message = "username must be 3-20 letters, numbers or underscores.";
             }
             elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
                 $message = "Please enter a valid email.";
@@ -165,7 +176,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             elseif ($isOwner && $newRoleName === null) {
                 $message = "That role doesn't exist.";
             }
-            elseif ($isOwner && $info['target_role'] === 'Owner' && $newRoleName !== 'Owner' && (int) $info['owner_count'] <= 1) {
+            elseif ($isOwner && $info['target_role'] === 'Owner' && $newRoleName !== 'Owner' && (int) $info['active_owner_count'] <= 1) {
                 $message = "You can't remove the last Owner. Make someone else an Owner first.";
             }
             else {
@@ -173,7 +184,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $conn->begin_transaction();
 
                     // Basic information
-                    $stmt = $conn->prepare("UPDATE Users SET First_Name = ?, Last_Name = ?, Username = ?, Email = ?, Phone_Number = ? WHERE User_ID = ?");
+                    $stmt = $conn->prepare("UPDATE users SET first_name = ?, last_name = ?, username = ?, email = ?, phone_number = ? WHERE user_id = ?");
                     $stmt->bind_param("sssssi", $first, $last, $username, $email, $phone, $targetId);
                     $stmt->execute();
                     $stmt->close();
@@ -181,7 +192,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     // Password, only if one was typed
                     if ($newPassword !== '') {
                         $hash = password_hash($newPassword, PASSWORD_DEFAULT);
-                        $stmt = $conn->prepare('UPDATE Users SET Password_Hash = ? WHERE User_ID = ?');
+                        $stmt = $conn->prepare('UPDATE users SET password_hash = ? WHERE user_id = ?');
                         $stmt->bind_param("si", $hash, $targetId);
                         $stmt->execute();
                         $stmt->close();
@@ -189,27 +200,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                     // Role, Owners only
                     if ($isOwner) {
-                        $stmt = $conn->prepare('UPDATE Users SET Role_ID = ? WHERE User_ID = ?');
+                        $stmt = $conn->prepare('UPDATE users SET role_id = ? WHERE user_id = ?');
                         $stmt->bind_param("ii", $roleId, $targetId);
                         $stmt->execute();
                         $stmt->close();
                     }
 
-                    // Areas: Owners replace the whole set, Admins only touch their own Areas
+                    // areas: Owners replace the whole set, Admins only touch their own areas
                     if ($isOwner) {
-                        $stmt = $conn->prepare('DELETE FROM User_to_Area WHERE User_ID = ?');
+                        $stmt = $conn->prepare('DELETE FROM user_to_area WHERE user_id = ?');
                         $stmt->bind_param("i", $targetId);
                         $stmt->execute();
                         $stmt->close();
                     } else {
-                        $stmt = $conn->prepare('DELETE FROM User_to_Area WHERE User_ID = ? AND Area_ID = ?');
+                        $stmt = $conn->prepare('DELETE FROM user_to_area WHERE user_id = ? AND area_id = ?');
                         foreach ($myAreaIds as $areaId) {
                             $stmt->bind_param("ii", $targetId, $areaId);
                             $stmt->execute();
                         }
                         $stmt->close();
                     }
-                    $stmt = $conn->prepare('INSERT INTO User_to_Area (User_ID, Area_ID) VALUES (?, ?)');
+                    $stmt = $conn->prepare('INSERT INTO user_to_area (user_id, area_id) VALUES (?, ?)');
                     foreach ($areaIds as $areaId) {
                         $stmt->bind_param("ii", $targetId, $areaId);
                         $stmt->execute();
@@ -237,12 +248,65 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
+    // ------ Deactivate User -------
+    else if ($action === 'deactivate_user') {
+        $info = get_target_info($conn,$targetId);
+
+        if($targetId === $myId) {
+            $message = "You cant deactivate your own account.";
+        }
+        else if(!can_Manage($conn,$isOwner,$myId,$targetId)) {
+            $message = "You can't manage that user.";
+        }
+        else if((int) $info['target_active'] === 0) {
+            $message = "That account is already deactivated.";
+        }
+        else if ($info['target_role'] === 'Owner' && (int) $info['active_owner_count'] <= 1) {
+            $message = "You can't deactivate the last active Owner.";
+        }
+        else {
+            $stmt = $conn->prepare("UPDATE users SET active_user = 0 WHERE user_id = ?");
+            $stmt->bind_param('i',$targetId);
+            $stmt->execute();
+            $stmt->close();
+            $message = "Account deactivated";
+        }
+    }
+
+    elseif ($action === 'reactivate_user') {
+        $info = get_target_info($conn,$targetId);
+
+        if(!can_Manage($conn,$isOwner,$myId,$targetId)) {
+            $message = "You can't manage that user.";
+        }
+        else if((int) $info['target_active'] !== 0) {
+            $message = "That account is already active.";
+        }
+        else{
+            $stmt = $conn->prepare("UPDATE users SET active_user = 1 WHERE user_id = ?");
+            $stmt->bind_param("i",$targetId);
+            $stmt->execute();
+            $stmt->close();
+            $message = "Account reactivated";
+        }
+    }
+
     // ----- Delete an account -----
     elseif ($action === 'delete_user') {
 
-        $stmt = $conn->prepare("SELECT (SELECT COUNT(*) FROM Users u JOIN Roles r ON r.Role_ID = u.Role_ID WHERE r.Role_Name = 'Owner') AS owner_count,
-        (SELECT r.Role_Name FROM Users u JOIN Roles r ON r.Role_ID = u.Role_ID WHERE u.User_ID = ?) AS target_role");
-        $stmt->bind_param("i", $targetId);
+        $stmt = $conn->prepare("SELECT
+            (SELECT COUNT(*) FROM users u
+            JOIN roles r ON r.role_id = u.role_id
+            WHERE r.role_name = 'Owner' AND u.active_user = 1) AS active_owner_count,
+
+            (SELECT r.role_name FROM users u
+            JOIN roles r ON r.role_id = u.role_id
+            WHERE u.user_id = ?) AS target_role,
+
+            (SELECT u.active_user FROM users u
+            WHERE u.user_id = ?) AS target_active");
+
+        $stmt->bind_param("ii", $targetId, $targetId);
         $stmt->execute();
         $info = $stmt->get_result()->fetch_assoc();
         $stmt->close();
@@ -253,21 +317,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         elseif (!can_Manage($conn, $isOwner, $myId, $targetId)) {
             $message = "You can't manage that user";
         }
-        elseif ($info['target_role'] === "Owner" && (int) $info["owner_count"] <= 1) {
-            $message = "You can't delete the last Owner.";
+        elseif ($info['target_role'] === "Owner" && (int) $info['target_active'] === 1 && (int) $info["active_owner_count"] <= 1) {
+            $message = "You can't delete the last active Owner.";
         }
         else {
             try {
                 $conn->begin_transaction();
 
-                foreach (['Activity_Log', 'User_to_Area', 'Event_Signup', 'Availability'] as $table) {
-                    $stmt = $conn->prepare("DELETE FROM $table WHERE User_ID = ?");
+                foreach (['activity_log', 'user_to_area', 'event_signup', 'availability'] as $table) {
+                    $stmt = $conn->prepare("DELETE FROM $table WHERE user_id = ?");
                     $stmt->bind_param("i", $targetId);
                     $stmt->execute();
                     $stmt->close();
                 }
 
-                $stmt = $conn->prepare("DELETE FROM Users WHERE User_ID = ?");
+                $stmt = $conn->prepare("DELETE FROM users WHERE user_id = ?");
                 $stmt->bind_param("i", $targetId);
                 $stmt->execute();
                 $stmt->close();
@@ -294,8 +358,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $password = $_POST['password'] ?? '';          // not trimmed: spaces can be part of a password
         $roleId   = (int) ($_POST['role_id'] ?? 0);
 
-        $validRoleIds = array_map('intval', array_column($creatableRoles, 'Role_ID'));
-        $validAreaIds = array_map('intval', array_column($manageableAreas, 'Area_ID'));
+        $validRoleids = array_map('intval', array_column($creatableroles, 'role_id'));
+        $validAreaIds = array_map('intval', array_column($manageableAreas, 'area_id'));
         $areaIds = array_unique(array_filter(
             array_map('intval', (array) ($_POST['area_ids'] ?? [])),
             fn($id) => in_array($id, $validAreaIds, true)
@@ -305,7 +369,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $message = "Please fill in every field.";
         }
         elseif (!preg_match('/^[A-Za-z0-9_]{3,20}$/', $username)) {
-            $message = "Username must be 3-20 letters, numbers or underscores.";
+            $message = "username must be 3-20 letters, numbers or underscores.";
         }
         elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
             $message = "Please enter a valid email.";
@@ -313,7 +377,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         elseif (strlen($password) < 8) {
             $message = "Password must be at least 8 characters.";
         }
-        elseif (!in_array($roleId, $validRoleIds, true)) {
+        elseif (!in_array($roleId, $validRoleids, true)) {
             $message = "You can't create an account with that role.";
         }
         elseif (!$isOwner && empty($areaIds)) {
@@ -325,17 +389,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 $hash = password_hash($password, PASSWORD_DEFAULT);
                 $stmt = $conn->prepare(
-                    'INSERT INTO Users (Role_ID, First_Name, Last_Name, Username, Email, Phone_Number, Password_Hash)
-                    VALUES (?, ?, ?, ?, ?, ?, ?)'
+                    'INSERT INTO users (role_id, first_name, last_name, username, email, phone_number, password_hash, active_user)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, 1)'
                 );
                 $stmt->bind_param("issssss", $roleId, $first, $last, $username, $email, $phone, $hash);
                 $stmt->execute();
-                $newUserId = $conn->insert_id;
+                $newUserid = $conn->insert_id;
                 $stmt->close();
 
-                $stmt = $conn->prepare('INSERT INTO User_to_Area (User_ID, Area_ID) VALUES (?,?)');
+                $stmt = $conn->prepare('INSERT INTO user_to_area (user_id, area_id) VALUES (?,?)');
                 foreach ($areaIds as $areaId) {
-                    $stmt->bind_param('ii', $newUserId, $areaId);
+                    $stmt->bind_param('ii', $newUserid, $areaId);
                     $stmt->execute();
                 }
                 $stmt->close();
@@ -352,33 +416,45 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
-    // Store the message, then redirect so refreshing the page doesn't resend the form
     $_SESSION['flash'] = $message;
-    header('Location: ' . basename($_SERVER['PHP_SELF']));
+    $redirect = basename($_SERVER['PHP_SELF']);
+    if (($_POST['tab'] ?? '') === 'deactivated') {
+        $redirect .= '?tab=deactivated';
+    }
+    header('Location: ' . $redirect);
     exit;
 }
 
+$tab = (($_GET['tab'] ?? '') === 'deactivated') ? 'deactivated' : 'active';
+$wantActive = (($tab === 'active') ? 1 : 0);
+
 // ---------- Load the users to display ----------
 if($isOwner) {
-   $users = $conn->query('SELECT u.User_ID, u.First_Name, u.Last_Name, u.Username, u.Email, u.Phone_Number, u.Role_ID, r.Role_Name FROM Users u
-    JOIN Roles r on r.Role_ID = u.Role_ID ORDER BY u.Last_Name')->fetch_all(MYSQLI_ASSOC);
+    $stmt = $conn->prepare("SELECT u.user_id, u.first_name, u.last_name, u.username, u.email, u.phone_number,
+    u.role_id, r.role_name FROM users u JOIN roles r ON r.role_id = u.role_id
+    WHERE u.active_user = ?
+    ORDER BY u.last_name");
+    $stmt->bind_param("i",$wantActive);
+
 }
 else {
-    $stmt = $conn->prepare('SELECT u.User_ID, u.First_Name, u.Last_Name, u.Username, u.Email, u.Phone_Number, u.Role_ID, r.Role_Name FROM Users u
-    JOIN Roles r on r.Role_ID = u.Role_ID where u.User_ID in 
-        (SELECT User_ID FROM User_to_Area where Area_ID In 
-            (Select Area_ID From User_to_Area Where User_ID = ?)) ORDER BY u.Last_Name');
-    $stmt->bind_param("i", $myId);
-    $stmt->execute();
-    $users = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
-    $stmt->close();
+    $stmt = $conn->prepare("SELECT u.user_id, u.first_name, u.last_name, u.username, u.email, u.phone_number,
+    u.role_id, r.role_name FROM users u JOIN roles r ON r.role_id = u.role_id
+    WHERE u.active_user = ?
+    AND u.user_id IN (SELECT user_id FROM user_to_area WHERE area_id IN 
+        (SELECT area_id FROM user_to_area WHERE user_id = ?))
+    ORDER BY u.last_name");
+    $stmt->bind_param("ii",$wantActive, $myId);
 }
+$stmt->execute();
+$users = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+$stmt->close();
 
-// Lookup of each user's Areas, e.g. $userAreas[3] = [1, 2]
-$userAreas = [];
-$res = $conn->query('SELECT User_ID, Area_ID FROM User_to_Area');
+// Lookup of each user's areas, e.g. $userareas[3] = [1, 2]
+$userareas = [];
+$res = $conn->query('SELECT user_id, area_id FROM user_to_area');
 foreach ($res->fetch_all(MYSQLI_ASSOC) as $areaRow) {
-    $userAreas[(int) $areaRow['User_ID']][] = (int) $areaRow['Area_ID'];
+    $userareas[(int) $areaRow['user_id']][] = (int) $areaRow['area_id'];
 }
 
 function h($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }    
@@ -402,9 +478,13 @@ function h($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
 
         <div class="card user-management">
             <h2>Users</h2>
+            <div class="tabs">
+                <a href="UserManagement.php" class="<?= $tab === 'active' ? 'tab-active' : '' ?>">Active</a>
+                <a href="UserManagement.php?tab=deactivated" class="<?= $tab === 'deactivated' ? 'tab-active' : '' ?>">Deactivated</a>
+            </div>
 
             <?php if (empty($users)): ?>
-                <p>No users to show.<?= $isOwner ? '' : ' You may not be assigned to an Area yet.' ?></p>
+                <p> <?= ($tab === 'active' ? 'No Users to show' : 'No deactivated users') . (!$isOwner ? ' You may not be assigned to an area yet.' : '') ?></p>
             <?php endif; ?>
 
             <!-- Filter bar (outside any form, so nothing here is submitted) -->
@@ -414,14 +494,14 @@ function h($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
                 <select id="filterRole">
                     <option value="">All roles</option>
                     <?php foreach($roles as $role): ?>
-                        <option value="<?= (int) $role['Role_ID'] ?>"><?= h($role['Role_Name']) ?></option>
+                        <option value="<?= (int) $role['role_id'] ?>"><?= h($role['role_name']) ?></option>
                     <?php endforeach; ?>
                 </select>
 
-                <select id="filterArea">
+                <select id="filterarea">
                     <option value="">All areas</option>
                     <?php foreach($manageableAreas as $area): ?>
-                        <option value="<?= (int) $area['Area_ID'] ?>"><?= h($area['Area_Name']) ?></option>
+                        <option value="<?= (int) $area['area_id'] ?>"><?= h($area['area_name']) ?></option>
                     <?php endforeach; ?>
                 </select>
 
@@ -431,91 +511,139 @@ function h($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
             <div class="user-list">
                 <?php foreach($users as $user): ?>
                     <?php
-                        $uid = (int) $user['User_ID'];
+                        $uid = (int) $user['user_id'];
                         // Owners can manage anyone. Admins only employees who aren't themselves.
-                        $canManageRow = $isOwner
-                            || ($uid !== $myId && in_array($user['Role_Name'], Employee_Roles, true));
+                        $canManageRow = can_Manage($conn, $isOwner, $myId, $uid);
                     ?>
                     <div class="user-row"
-                         data-name="<?= h(strtolower($user['First_Name'] . ' ' . $user['Last_Name'])) ?>"
-                         data-username="<?= h(strtolower($user['Username'])) ?>"
-                         data-email="<?= h(strtolower($user['Email'])) ?>"
-                         data-role="<?= (int) $user['Role_ID'] ?>"
-                         data-areas="<?= h(implode(',', $userAreas[$uid] ?? [])) ?>">
+                         data-name="<?= h(strtolower($user['first_name'] . ' ' . $user['last_name'])) ?>"
+                         data-username="<?= h(strtolower($user['username'])) ?>"
+                         data-email="<?= h(strtolower($user['email'])) ?>"
+                         data-role="<?= (int) $user['role_id'] ?>"
+                         data-areas="<?= h(implode(',', $userareas[$uid] ?? [])) ?>">
 
                         <span class="name">
-                            <?= h($user['First_Name'] . ' ' . $user['Last_Name']) ?>
-                            <small><?= h($user['Username']) ?> · <?= h($user['Email']) ?></small>
+                            <?= h($user['first_name'] . ' ' . $user['last_name']) ?>
+                            <small><?= h($user['username']) ?> · <?= h($user['email']) ?></small>
                         </span>
-                        <span><?= h($user['Role_Name']) ?></span>
+                        <span><?= h($user['role_name']) ?></span>
 
                         <?php if ($canManageRow): ?>
                             <button type="button" class="btn-edit" data-open="edit-<?= $uid ?>">Edit</button>
 
-                            <dialog class="edit-dialog" id="edit-<?= $uid ?>">
-                                <form method="POST" class="edit-form">
-                                    <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_token']) ?>">
-                                    <input type="hidden" name="action"  value="save_user">
-                                    <input type="hidden" name="user_id" value="<?= $uid ?>">
+                            <?php if ($tab === 'deactivated'): ?>
+                                <dialog class="edit-dialog" id="edit-<?= $uid ?>">
+                                    <div class="edit-form">
+                                        <h3><?= h($user['first_name'] . ' ' . $user['last_name']) ?> (deactivated)</h3>
+                                        <p class="hint"> This account is deactivated. It can't log in or be edited.</p>
+                                        <div class="edit-actions">
+                                            <button type="button" class="btn-secondary" data-close>Close</button>
+                                        </div>
+                                    </div>
 
-                                    <h3>Edit <?= h($user['First_Name'] . ' ' . $user['Last_Name']) ?></h3>
+                                    <div class="delete-zone">
+                                        <span>Reactivate to restore access, or delete permanently.</span>
+                                        <div class="zone-buttons">
+                                            <!-- Reactivate Form !-->
+                                            <form method="POST">
+                                            <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_token']) ?>">
+                                            <input type="hidden" name="action" value="reactivate_user">
+                                            <input type="hidden" name="user_id" value="<?= $uid ?>">
+                                            <input type="hidden" name="tab" value="deactivated">
+                                            <button type="submit">Reactivate</button>
+                                        </form>
 
-                                    <div class="edit-grid">
-                                        <label class="field">First name
-                                            <input type="text" name="first_name" value="<?= h($user['First_Name']) ?>" required></label>
-                                        <label class="field">Last name
-                                            <input type="text" name="last_name" value="<?= h($user['Last_Name']) ?>" required></label>
-                                        <label class="field">Username
-                                            <input type="text" name="username" value="<?= h($user['Username']) ?>" maxlength="20" required></label>
-                                        <label class="field">Phone
-                                            <input type="tel" name="phone" value="<?= h($user['Phone_Number']) ?>" required></label>
-                                        <label class="field wide">Email
-                                            <input type="email" name="email" value="<?= h($user['Email']) ?>" required></label>
-
-                                        <?php if ($isOwner): ?>
-                                            <label class="field wide">Role
-                                                <select name="role_id">
-                                                    <?php foreach($roles as $role): ?>
-                                                        <option value="<?= (int) $role['Role_ID'] ?>"
-                                                            <?= $role['Role_ID'] == $user['Role_ID'] ? 'selected' : '' ?>>
-                                                            <?= h($role['Role_Name']) ?>
-                                                        </option>
-                                                    <?php endforeach; ?>
-                                                </select></label>
+                                        <!-- Delete Form !-->
+                                        <?php if ($uid !== $myId): ?>
+                                            <form method="POST" onsubmit="return confirm('Delete this user permanently? This cannot be undone.');">
+                                                <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_token']) ?>">
+                                                <input type="hidden" name="action" value="delete_user">
+                                                <input type="hidden" name="user_id" value="<?= $uid ?>">
+                                                <input type="hidden" name="tab" value="deactivated">
+                                                <button type="submit">Delete user</button>
+                                            </form>
                                         <?php endif; ?>
-
-                                        <label class="field wide">New password <span class="hint">(leave blank to keep the current one)</span>
-                                            <input type="password" name="new_password" minlength="8" autocomplete="new-password"></label>
+                                        </div>
                                     </div>
+                                </dialog>
+                            
+                            <?php else: ?>
 
-                                    <fieldset>
-                                        <legend>Areas</legend>
-                                        <?php foreach($manageableAreas as $area): ?>
-                                            <label>
-                                                <input type="checkbox" name="area_ids[]" value="<?= (int) $area['Area_ID'] ?>"
-                                                    <?= in_array((int) $area['Area_ID'], $userAreas[$uid] ?? [], true) ? 'checked' : '' ?>>
-                                                <?= h($area['Area_Name']) ?>
-                                            </label>
-                                        <?php endforeach; ?>
-                                    </fieldset>
-
-                                    <div class="edit-actions">
-                                        <button type="button" class="btn-secondary" data-close>Cancel</button>
-                                        <button type="submit">Save changes</button>
-                                    </div>
-                                </form>
-
-                                <?php if ($uid !== $myId): ?>
-                                    <!-- Separate form: forms can't be nested -->
-                                    <form method="POST" class="delete-zone" onsubmit="return confirm('Delete this user? This cannot be undone.');">
+                                <dialog class="edit-dialog" id="edit-<?= $uid ?>">
+                                    <form method="POST" class="edit-form">
                                         <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_token']) ?>">
-                                        <input type="hidden" name="action"  value="delete_user">
+                                        <input type="hidden" name="action"  value="save_user">
                                         <input type="hidden" name="user_id" value="<?= $uid ?>">
-                                        <span>Permanently remove this account.</span>
-                                        <button type="submit">Delete user</button>
+
+                                        <h3>Edit <?= h($user['first_name'] . ' ' . $user['last_name']) ?></h3>
+
+                                        <div class="edit-grid">
+                                            <label class="field">first name
+                                                <input type="text" name="first_name" value="<?= h($user['first_name']) ?>" required></label>
+                                            <label class="field">last name
+                                                <input type="text" name="last_name" value="<?= h($user['last_name']) ?>" required></label>
+                                            <label class="field">username
+                                                <input type="text" name="username" value="<?= h($user['username']) ?>" maxlength="20" required></label>
+                                            <label class="field">Phone
+                                                <input type="tel" name="phone" value="<?= h($user['phone_number']) ?>" required></label>
+                                            <label class="field wide">email
+                                                <input type="email" name="email" value="<?= h($user['email']) ?>" required></label>
+
+                                            <?php if ($isOwner): ?>
+                                                <label class="field wide">Role
+                                                    <select name="role_id">
+                                                        <?php foreach($roles as $role): ?>
+                                                            <option value="<?= (int) $role['role_id'] ?>"
+                                                                <?= $role['role_id'] == $user['role_id'] ? 'selected' : '' ?>>
+                                                                <?= h($role['role_name']) ?>
+                                                            </option>
+                                                        <?php endforeach; ?>
+                                                    </select></label>
+                                            <?php endif; ?>
+
+                                            <label class="field wide">New password <span class="hint">(leave blank to keep the current one)</span>
+                                                <input type="password" name="new_password" minlength="8" autocomplete="new-password"></label>
+                                        </div>
+
+                                        <fieldset>
+                                            <legend>areas</legend>
+                                            <?php foreach($manageableAreas as $area): ?>
+                                                <label>
+                                                    <input type="checkbox" name="area_ids[]" value="<?= (int) $area['area_id'] ?>"
+                                                        <?= in_array((int) $area['area_id'], $userareas[$uid] ?? [], true) ? 'checked' : '' ?>>
+                                                    <?= h($area['area_name']) ?>
+                                                </label>
+                                            <?php endforeach; ?>
+                                        </fieldset>
+
+                                        <div class="edit-actions">
+                                            <button type="button" class="btn-secondary" data-close>Cancel</button>
+                                            <button type="submit">Save changes</button>
+                                        </div>
                                     </form>
+                                
+                            
+                                <?php if ($uid !== $myId): ?>
+                                <div class="delete-zone">
+                                    <span>Deactivate blocks login but keeps the account. Delete removes it permanently.</span>
+                                    <div class="zone-buttons">
+                                        <form method="POST" onsubmit="return confirm('Deactivate this user? They will no longer be able to log in.');">
+                                            <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_token']) ?>">
+                                            <input type="hidden" name="action"  value="deactivate_user">
+                                            <input type="hidden" name="user_id" value="<?= $uid ?>">
+                                            <button type="submit">Deactivate</button>
+                                        </form>
+                                        <form method="POST" onsubmit="return confirm('Delete this user? This cannot be undone.');">
+                                            <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_token']) ?>">
+                                            <input type="hidden" name="action"  value="delete_user">
+                                            <input type="hidden" name="user_id" value="<?= $uid ?>">
+                                            <button type="submit">Delete user</button>
+                                        </form>
+                                    </div>
+                                </div>
                                 <?php endif; ?>
                             </dialog>
+                            <?php endif; ?>
                         <?php endif; ?>
                     </div>
                 <?php endforeach; ?>
@@ -528,35 +656,35 @@ function h($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
                     <input type="hidden" name="action" value="create_user">
 
                     <div class="edit-grid">
-                        <label class="field">First name
+                        <label class="field">first name
                             <input type="text" name="first_name" required></label>
-                        <label class="field">Last name
+                        <label class="field">last name
                             <input type="text" name="last_name" required></label>
-                        <label class="field">Username
+                        <label class="field">username
                             <input type="text" name="username" placeholder="3-20 characters" maxlength="20" required></label>
                         <label class="field">Phone
                             <input type="tel" name="phone" required></label>
-                        <label class="field wide">Email
+                        <label class="field wide">email
                             <input type="email" name="email" required></label>
                         <label class="field">Temporary password
                             <input type="password" name="password" placeholder="8+ characters" autocomplete="new-password" required></label>
                         <label class="field">Role
                             <select name="role_id" required>
-                                <?php foreach($creatableRoles as $role): ?>
-                                    <option value="<?= (int) $role['Role_ID'] ?>"><?= h($role['Role_Name']) ?></option>
+                                <?php foreach($creatableroles as $role): ?>
+                                    <option value="<?= (int) $role['role_id'] ?>"><?= h($role['role_name']) ?></option>
                                 <?php endforeach; ?>
                             </select></label>
                     </div>
 
                     <fieldset>
-                        <legend>Areas</legend>
+                        <legend>areas</legend>
                         <?php if (empty($manageableAreas)): ?>
-                            <span>You aren't assigned to an Area yet, so you can't create accounts.</span>
+                            <span>You aren't assigned to an area yet, so you can't create accounts.</span>
                         <?php endif; ?>
                         <?php foreach($manageableAreas as $area): ?>
                             <label>
-                                <input type="checkbox" name="area_ids[]" value="<?= (int) $area['Area_ID'] ?>">
-                                <?= h($area['Area_Name']) ?>
+                                <input type="checkbox" name="area_ids[]" value="<?= (int) $area['area_id'] ?>">
+                                <?= h($area['area_name']) ?>
                             </label>
                         <?php endforeach; ?>
                     </fieldset>
@@ -574,7 +702,7 @@ function h($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
         const rows    = document.querySelectorAll('.user-row');
         const text    = document.getElementById('filterText');
         const roleSel = document.getElementById('filterRole');
-        const areaSel = document.getElementById('filterArea');
+        const areaSel = document.getElementById('filterarea');
         const count   = document.getElementById('filterCount');
 
         function applyFilters() {
@@ -591,9 +719,9 @@ function h($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
                     || row.dataset.username.includes(q)
                     || row.dataset.email.includes(q);
                 const matchesRole = role === '' || row.dataset.role === role;
-                const matchesArea = area === '' || areas.includes(area);
+                const matchesarea = area === '' || areas.includes(area);
 
-                const visible = matchesText && matchesRole && matchesArea;
+                const visible = matchesText && matchesRole && matchesarea;
                 row.hidden = !visible;
                 if (visible) shown++;
             });
