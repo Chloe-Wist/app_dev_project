@@ -495,7 +495,7 @@ else {
             if ($_SESSION['role'] == 'Facilitator') {
                 if ($_SESSION['user_id'] == $e->manager_id) {
                      // Manage volunteers
-                    echo '<a class="manage_volunteers" href="manageEventVolunteers.php?event_id='.$e->id.'">Manage Volunteers</a>';
+                    echo '<a class="manage_volunteers" href="ManageEventVolunteers.php?event_id='.$e->id.'">Manage Volunteers</a>';
                     // Edit button
                     echo '<a href="eventManagement.php?event_id='.$e->id.'" class="eventEditor">Edit Event</a>';
                     // Delete button
@@ -509,7 +509,7 @@ else {
                     foreach($e->areas as $e_area) {
                         if ($e_area['area_id'] == $u_area['area_id']) {
                              // Manage volunteers
-                            echo '<a class="manage_volunteers" href="manageEventVolunteers.php?event_id='.$e->id.'">Manage Volunteers</a>';
+                            echo '<a class="manage_volunteers" href="ManageEventVolunteers.php?event_id='.$e->id.'">Manage Volunteers</a>';
                             // Edit button
                             echo '<a href="eventManagement.php?event_id='.$e->id.'" class="eventEditor">Edit Event</a>';
                             // Delete button
@@ -523,7 +523,7 @@ else {
             // If owner
             else {
                 // Manage volunteers
-                echo '<a class="manage_volunteers" href="manageEventVolunteers.php?event_id='.$e->id.'">Manage Volunteers</a>';
+                echo '<a class="manage_volunteers" href="ManageEventVolunteers.php?event_id='.$e->id.'">Manage Volunteers</a>';
                 // Edit button
                 echo '<a href="eventManagement.php?event_id='.$e->id.'" class="eventEditor">Edit Event</a>';
                 // Delete button
