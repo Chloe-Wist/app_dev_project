@@ -144,6 +144,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     <title>Event Details</title>
     <link rel="stylesheet" href="styles/main.css">
     <link rel="stylesheet" href="styles/event.css">
+    <script src="scripts/event.js" defer></script>
 </head>
 
 <body>
@@ -256,22 +257,5 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             </dialog>
         </main>
     </div>
-
-<script>
-    const attendeesDialog = document.getElementById("attendees-dialog");
-    const viewAttendees = document.getElementById("view-attendees");
-    const closeAttendees = document.getElementById("close-attendees");
-
-    // Opens the attendees popup
-    viewAttendees.addEventListener("click", function() {
-        attendeesDialog.showModal();
-    });
-
-    // Closes the attendees popup
-    closeAttendees.addEventListener("click", function() {
-        attendeesDialog.close();
-    });
-</script>
-
 </body>
 </html>

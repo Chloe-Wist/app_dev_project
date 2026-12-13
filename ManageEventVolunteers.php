@@ -215,7 +215,7 @@ try {
 
     echo '<div id="list_users">';
     echo '<form method="POST" 
-        action="manageEventVolunteers.php?event_id='.$event_id.'" 
+        action="ManageEventVolunteers.php?event_id='.$event_id.'" 
         id="invite">';
     // Gather data for these users
     while ($a = mysqli_fetch_assoc($result)) {
@@ -331,7 +331,7 @@ echo '<button id="return_to_invite" hidden disabled>Return to invitation page</b
 // They show a list of users that have different RSVPs and will
 // allow managers to remove them from the event/RSVP
 echo '<form method="POST" 
-        action="manageEventVolunteers.php?event_id='.$event_id.'" 
+        action="ManageEventVolunteers.php?event_id='.$event_id.'" 
         id="remove_user">';
 
 // Yes RSVPs

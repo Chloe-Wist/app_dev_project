@@ -48,16 +48,6 @@ CREATE TABLE IF NOT EXISTS activity_log (
     FOREIGN KEY (user_id) REFERENCES users(user_id)
 );
 
-CREATE TABLE IF NOT EXISTS access_request (
-    request_id INT AUTO_INCREMENT PRIMARY KEY,
-    first_name VARCHAR(50) NOT NULL,
-    last_name VARCHAR(50) NOT NULL,
-    company VARCHAR(100) NOT NULL,
-    email VARCHAR(255) NOT NULL,
-    reason TEXT
-);
-
-
 CREATE TABLE IF NOT EXISTS location (
     location_id INT AUTO_INCREMENT PRIMARY KEY,
     location_name VARCHAR(255) NOT NULL,
