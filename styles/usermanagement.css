@@ -315,3 +315,9 @@
 .user-management form:has(input[value="deactivate_user"]) button:hover { background: #b45309; }
 .user-management form:has(input[value="reactivate_user"]) button { background: #16a34a; }
 .user-management form:has(input[value="reactivate_user"]) button:hover { background: #15803d; }
+
+.edit-dialog input[readonly] {
+    background: #f1f3f5;
+    color: #6b7280;
+    cursor: not-allowed;
+}

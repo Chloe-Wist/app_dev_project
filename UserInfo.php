@@ -8,6 +8,7 @@
 
 // Connect to the database
 require_once "helpers/config.php";
+mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 
 // Starts a PHP session if one has not already been started
 if (session_status() === PHP_SESSION_NONE) {
@@ -29,13 +30,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $last  = trim($_POST['last_name'] ?? '');
     $email = trim($_POST['email'] ?? '');
     $phone = trim($_POST['phone'] ?? '');
+    $confirmEmail = trim($_POST['confirm_email'] ?? '');
 
-    if ($first === '' || $last === '' || $phone === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-        $message = "Please fill in every field with a valid email.";
+    if ($first === '' || $last === '' || $phone === '') {
+    $message = "Please fill in every field.";
+    } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $message = "Please enter a valid email.";
+    } elseif (strcasecmp($email, $confirmEmail) !== 0) {
+        $message = "The email addresses don't match.";
+    } elseif (!valid_phone($phone)) {
+        $message = "Please enter a valid phone number (10 to 15 digits).";
     } else {
         try {
             $stmt = $conn->prepare(
-                "UPDATE Users SET First_Name = ?, Last_Name = ?, Email = ?, Phone_Number = ? WHERE User_ID = ?"
+                "UPDATE users SET first_name = ?, last_name = ?, email = ?, phone_number = ? WHERE user_id = ?"
             );
             $stmt->bind_param("ssssi", $first, $last, $email, $phone, $userId);
             $stmt->execute();
@@ -43,7 +51,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $message = "Changes saved.";
             $ok = true;
         } catch (mysqli_sql_exception $e) {
-            // Email is UNIQUE in the Users table, so a duplicate lands here
+            // email is UNIQUE in the users table, so a duplicate lands here
             $message = "Could not save changes. That email may already be in use.";
         }
     }
@@ -51,7 +59,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 // Load the current values (after any save, so the page shows the latest)
 $stmt = $conn->prepare(
-    "SELECT First_Name, Last_Name, Email, Phone_Number FROM Users WHERE User_ID = ?"
+    "SELECT first_name, last_name, email, phone_number FROM users WHERE user_id = ?"
 );
 $stmt->bind_param("i", $userId);
 $stmt->execute();
@@ -66,6 +74,13 @@ if (!$user) {
 $photoSrc = "images/profile_pic.png";
 
 function h($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
+
+function valid_phone(string $phone): bool {
+    if (strlen($phone) > 20) { return false; }
+    if (!preg_match('/^\+?[0-9\s().-]+$/', $phone)) { return false; }
+    $digits = strlen(preg_replace('/\D/', '', $phone));
+    return $digits >= 10 && $digits <= 15;
+}
 ?>
 
 <!DOCTYPE html>
@@ -93,23 +108,31 @@ function h($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
                     <div class="profile-row">
                         <label class="field">First Name
                             <input type="text" name="first_name" placeholder="First Name"
-                               value="<?= h($user['First_Name']) ?>" readonly required>
+                               value="<?= h($user['first_name']) ?>" readonly required>
                         </label>
                         <label class="field">Last Name
                             <input type="text" name="last_name" placeholder="Last Name"
-                               value="<?= h($user['Last_Name']) ?>" readonly required>
+                               value="<?= h($user['last_name']) ?>" readonly required>
                         </label>
                     </div>
                     <div class="profile-row">
-                        <label class="field">Email
+                        <label class="field wide">Email
                             <input type="email" name="email" placeholder="Email"
-                               value="<?= h($user['Email']) ?>" readonly required>
+                                value="<?= h($user['email']) ?>" readonly required>
                         </label>
                     </div>
                     <div class="profile-row">
-                        <label class="field">Phone Number
-                            <input type="tel" name="phone" placeholder="Phone"
-                               value="<?= h($user['Phone_Number']) ?>" readonly required>
+                        <label class="field wide">Confirm Email
+                            <input type="email" name="confirm_email" placeholder="Confirm email"
+                                value="<?= h($user['email']) ?>" autocomplete="off" readonly required>
+                        </label>
+                    </div>
+                    <div class="profile-row">
+                        <label class="field wide">Phone Number
+                            <input type="tel" name="phone" maxlength="20" pattern="\+?[0-9\s.\(\)\-]{10,20}"
+                                placeholder="(717) 555-0142"
+                                value="<?= h($user['phone_number']) ?>" readonly required>
+                            <small class="hint">Format: (717) 555-0142. Use 10 to 15 digits; spaces, dashes, dots and parentheses are fine.</small>
                         </label>
                     </div>
 

@@ -89,6 +89,15 @@ function get_target_info(mysqli $conn, int $targetId): array {
     return $info ?? [];
 }
 
+// Phone check for this page: optional leading +, then digits, spaces, dots, dashes and parentheses.
+// Must contain 10 to 15 digits and fit the database column (20 characters).
+function valid_phone(string $phone): bool {
+    if (strlen($phone) > 20) { return false; }
+    if (!preg_match('/^\+?[0-9\s().-]+$/', $phone)) { return false; }
+    $digits = strlen(preg_replace('/\D/', '', $phone));
+    return $digits >= 10 && $digits <= 15;
+}
+
 $roles = $conn->query('SELECT role_id, role_name FROM roles ORDER BY role_id')->fetch_all(MYSQLI_ASSOC);
 $areas = $conn->query('SELECT area_id, area_name FROM area ORDER BY area_name')->fetch_all(MYSQLI_ASSOC);
 
@@ -133,13 +142,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $message = "You can't manage that user.";
         }
         else {
-            $first       = trim($_POST['first_name'] ?? '');
-            $last        = trim($_POST['last_name'] ?? '');
-            $username    = trim($_POST['username'] ?? '');
-            $email       = trim($_POST['email'] ?? '');
-            $phone       = trim($_POST['phone'] ?? '');
-            $newPassword = $_POST['new_password'] ?? '';
-            $roleId      = (int) ($_POST['role_id'] ?? 0);
+            // The username is NOT read here: it can't be changed after the account is created
+            $first        = trim($_POST['first_name'] ?? '');
+            $last         = trim($_POST['last_name'] ?? '');
+            $email        = trim($_POST['email'] ?? '');
+            $confirmEmail = trim($_POST['confirm_email'] ?? '');
+            $phone        = trim($_POST['phone'] ?? '');
+            $newPassword  = $_POST['new_password'] ?? '';
+            $roleId       = (int) ($_POST['role_id'] ?? 0);
 
             $validAreaIds = array_map('intval', array_column($manageableAreas, 'area_id'));
             $areaIds = array_unique(array_filter(
@@ -164,11 +174,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             elseif ($first === '' || $last === '' || $phone === '') {
                 $message = "Please fill in every field.";
             }
-            elseif (!preg_match('/^[A-Za-z0-9_]{3,20}$/', $username)) {
-                $message = "username must be 3-20 letters, numbers or underscores.";
-            }
             elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
                 $message = "Please enter a valid email.";
+            }
+            elseif (strcasecmp($email, $confirmEmail) !== 0) {
+                $message = "The email addresses don't match.";
+            }
+            elseif (!valid_phone($phone)) {
+                $message = "Please enter a valid phone number (10 to 15 digits).";
             }
             elseif ($newPassword !== '' && strlen($newPassword) < 8) {
                 $message = "Password must be at least 8 characters.";
@@ -183,9 +196,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 try {
                     $conn->begin_transaction();
 
-                    // Basic information
-                    $stmt = $conn->prepare("UPDATE users SET first_name = ?, last_name = ?, username = ?, email = ?, phone_number = ? WHERE user_id = ?");
-                    $stmt->bind_param("sssssi", $first, $last, $username, $email, $phone, $targetId);
+                    // Basic information (no username)
+                    $stmt = $conn->prepare("UPDATE users SET first_name = ?, last_name = ?, email = ?, phone_number = ? WHERE user_id = ?");
+                    $stmt->bind_param("ssssi", $first, $last, $email, $phone, $targetId);
                     $stmt->execute();
                     $stmt->close();
 
@@ -229,19 +242,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                     $conn->commit();
 
-                    // Keep the session in step if you edited yourself
-                    if ($targetId === $myId) {
-                        $_SESSION['username'] = $username;
-                        if ($isOwner) {
-                            $_SESSION['role'] = $newRoleName;
-                        }
+                    // Keep the session in step if an Owner changed their own role
+                    if ($targetId === $myId && $isOwner) {
+                        $_SESSION['role'] = $newRoleName;
                     }
                     $message = "Changes saved.";
                 }
                 catch (mysqli_sql_exception $e) {
                     $conn->rollback();
                     $message = ($e->getCode() === 1062)
-                        ? "That username or email is already in use."
+                        ? "That email is already in use."
                         : "Could not save the changes.";
                 }
             }
@@ -253,7 +263,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $info = get_target_info($conn,$targetId);
 
         if($targetId === $myId) {
-            $message = "You cant deactivate your own account.";
+            $message = "You can't deactivate your own account.";
         }
         else if(!can_Manage($conn,$isOwner,$myId,$targetId)) {
             $message = "You can't manage that user.";
@@ -273,6 +283,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
+    // ------ Reactivate User -------
     elseif ($action === 'reactivate_user') {
         $info = get_target_info($conn,$targetId);
 
@@ -350,13 +361,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // ----- Create an account -----
     elseif ($action === "create_user") {
-        $first    = trim($_POST['first_name'] ?? '');
-        $last     = trim($_POST['last_name'] ?? '');
-        $username = trim($_POST['username'] ?? '');
-        $email    = trim($_POST['email'] ?? '');
-        $phone    = trim($_POST['phone'] ?? '');
-        $password = $_POST['password'] ?? '';          // not trimmed: spaces can be part of a password
-        $roleId   = (int) ($_POST['role_id'] ?? 0);
+        $first        = trim($_POST['first_name'] ?? '');
+        $last         = trim($_POST['last_name'] ?? '');
+        $username     = trim($_POST['username'] ?? '');
+        $email        = trim($_POST['email'] ?? '');
+        $confirmEmail = trim($_POST['confirm_email'] ?? '');
+        $phone        = trim($_POST['phone'] ?? '');
+        $password     = $_POST['password'] ?? '';          // not trimmed: spaces can be part of a password
+        $roleId       = (int) ($_POST['role_id'] ?? 0);
 
         $validRoleids = array_map('intval', array_column($creatableroles, 'role_id'));
         $validAreaIds = array_map('intval', array_column($manageableAreas, 'area_id'));
@@ -369,10 +381,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $message = "Please fill in every field.";
         }
         elseif (!preg_match('/^[A-Za-z0-9_]{3,20}$/', $username)) {
-            $message = "username must be 3-20 letters, numbers or underscores.";
+            $message = "Username must be 3-20 letters, numbers or underscores.";
         }
         elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
             $message = "Please enter a valid email.";
+        }
+        elseif (strcasecmp($email, $confirmEmail) !== 0) {
+            $message = "The email addresses don't match.";
+        }
+        elseif (!valid_phone($phone)) {
+            $message = "Please enter a valid phone number (10 to 15 digits).";
         }
         elseif (strlen($password) < 8) {
             $message = "Password must be at least 8 characters.";
@@ -484,7 +502,7 @@ function h($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
             </div>
 
             <?php if (empty($users)): ?>
-                <p> <?= ($tab === 'active' ? 'No Users to show' : 'No deactivated users') . (!$isOwner ? ' You may not be assigned to an area yet.' : '') ?></p>
+                <p><?= ($tab === 'active' ? 'No users to show.' : 'No deactivated users.') . (!$isOwner ? ' You may not be assigned to an area yet.' : '') ?></p>
             <?php endif; ?>
 
             <!-- Filter bar (outside any form, so nothing here is submitted) -->
@@ -535,7 +553,7 @@ function h($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
                                 <dialog class="edit-dialog" id="edit-<?= $uid ?>">
                                     <div class="edit-form">
                                         <h3><?= h($user['first_name'] . ' ' . $user['last_name']) ?> (deactivated)</h3>
-                                        <p class="hint"> This account is deactivated. It can't log in or be edited.</p>
+                                        <p class="hint">This account is deactivated. It can't log in or be edited.</p>
                                         <div class="edit-actions">
                                             <button type="button" class="btn-secondary" data-close>Close</button>
                                         </div>
@@ -544,29 +562,29 @@ function h($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
                                     <div class="delete-zone">
                                         <span>Reactivate to restore access, or delete permanently.</span>
                                         <div class="zone-buttons">
-                                            <!-- Reactivate Form !-->
+                                            <!-- Reactivate form -->
                                             <form method="POST">
-                                            <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_token']) ?>">
-                                            <input type="hidden" name="action" value="reactivate_user">
-                                            <input type="hidden" name="user_id" value="<?= $uid ?>">
-                                            <input type="hidden" name="tab" value="deactivated">
-                                            <button type="submit">Reactivate</button>
-                                        </form>
-
-                                        <!-- Delete Form !-->
-                                        <?php if ($uid !== $myId): ?>
-                                            <form method="POST" onsubmit="return confirm('Delete this user permanently? This cannot be undone.');">
                                                 <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_token']) ?>">
-                                                <input type="hidden" name="action" value="delete_user">
+                                                <input type="hidden" name="action" value="reactivate_user">
                                                 <input type="hidden" name="user_id" value="<?= $uid ?>">
                                                 <input type="hidden" name="tab" value="deactivated">
-                                                <button type="submit">Delete user</button>
+                                                <button type="submit">Reactivate</button>
                                             </form>
-                                        <?php endif; ?>
+
+                                            <!-- Delete form -->
+                                            <?php if ($uid !== $myId): ?>
+                                                <form method="POST" onsubmit="return confirm('Delete this user permanently? This cannot be undone.');">
+                                                    <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_token']) ?>">
+                                                    <input type="hidden" name="action" value="delete_user">
+                                                    <input type="hidden" name="user_id" value="<?= $uid ?>">
+                                                    <input type="hidden" name="tab" value="deactivated">
+                                                    <button type="submit">Delete user</button>
+                                                </form>
+                                            <?php endif; ?>
                                         </div>
                                     </div>
                                 </dialog>
-                            
+
                             <?php else: ?>
 
                                 <dialog class="edit-dialog" id="edit-<?= $uid ?>">
@@ -578,16 +596,21 @@ function h($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
                                         <h3>Edit <?= h($user['first_name'] . ' ' . $user['last_name']) ?></h3>
 
                                         <div class="edit-grid">
-                                            <label class="field">first name
+                                            <label class="field">First name
                                                 <input type="text" name="first_name" value="<?= h($user['first_name']) ?>" required></label>
-                                            <label class="field">last name
+                                            <label class="field">Last name
                                                 <input type="text" name="last_name" value="<?= h($user['last_name']) ?>" required></label>
-                                            <label class="field">username
-                                                <input type="text" name="username" value="<?= h($user['username']) ?>" maxlength="20" required></label>
+                                            <!-- Username is shown but locked. It has no name, so it is never submitted. -->
+                                            <label class="field">Username <span class="hint">(can't be changed)</span>
+                                                <input type="text" value="<?= h($user['username']) ?>" readonly></label>
                                             <label class="field">Phone
-                                                <input type="tel" name="phone" value="<?= h($user['phone_number']) ?>" required></label>
-                                            <label class="field wide">email
+                                                <input type="tel" name="phone" value="<?= h($user['phone_number']) ?>" maxlength="20"
+                                                       pattern="\+?[0-9\s.\(\)\-]{10,20}"
+                                                       title="10 to 15 digits. Spaces, dashes, dots and parentheses are allowed." required></label>
+                                            <label class="field wide">Email
                                                 <input type="email" name="email" value="<?= h($user['email']) ?>" required></label>
+                                            <label class="field wide">Confirm email
+                                                <input type="email" name="confirm_email" value="<?= h($user['email']) ?>" autocomplete="off" required></label>
 
                                             <?php if ($isOwner): ?>
                                                 <label class="field wide">Role
@@ -606,7 +629,7 @@ function h($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
                                         </div>
 
                                         <fieldset>
-                                            <legend>areas</legend>
+                                            <legend>Areas</legend>
                                             <?php foreach($manageableAreas as $area): ?>
                                                 <label>
                                                     <input type="checkbox" name="area_ids[]" value="<?= (int) $area['area_id'] ?>"
@@ -621,28 +644,27 @@ function h($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
                                             <button type="submit">Save changes</button>
                                         </div>
                                     </form>
-                                
-                            
-                                <?php if ($uid !== $myId): ?>
-                                <div class="delete-zone">
-                                    <span>Deactivate blocks login but keeps the account. Delete removes it permanently.</span>
-                                    <div class="zone-buttons">
-                                        <form method="POST" onsubmit="return confirm('Deactivate this user? They will no longer be able to log in.');">
-                                            <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_token']) ?>">
-                                            <input type="hidden" name="action"  value="deactivate_user">
-                                            <input type="hidden" name="user_id" value="<?= $uid ?>">
-                                            <button type="submit">Deactivate</button>
-                                        </form>
-                                        <form method="POST" onsubmit="return confirm('Delete this user? This cannot be undone.');">
-                                            <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_token']) ?>">
-                                            <input type="hidden" name="action"  value="delete_user">
-                                            <input type="hidden" name="user_id" value="<?= $uid ?>">
-                                            <button type="submit">Delete user</button>
-                                        </form>
-                                    </div>
-                                </div>
-                                <?php endif; ?>
-                            </dialog>
+
+                                    <?php if ($uid !== $myId): ?>
+                                        <div class="delete-zone">
+                                            <span>Deactivate blocks login but keeps the account. Delete removes it permanently.</span>
+                                            <div class="zone-buttons">
+                                                <form method="POST" onsubmit="return confirm('Deactivate this user? They will no longer be able to log in.');">
+                                                    <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_token']) ?>">
+                                                    <input type="hidden" name="action"  value="deactivate_user">
+                                                    <input type="hidden" name="user_id" value="<?= $uid ?>">
+                                                    <button type="submit">Deactivate</button>
+                                                </form>
+                                                <form method="POST" onsubmit="return confirm('Delete this user? This cannot be undone.');">
+                                                    <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_token']) ?>">
+                                                    <input type="hidden" name="action"  value="delete_user">
+                                                    <input type="hidden" name="user_id" value="<?= $uid ?>">
+                                                    <button type="submit">Delete user</button>
+                                                </form>
+                                            </div>
+                                        </div>
+                                    <?php endif; ?>
+                                </dialog>
                             <?php endif; ?>
                         <?php endif; ?>
                     </div>
@@ -656,16 +678,20 @@ function h($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
                     <input type="hidden" name="action" value="create_user">
 
                     <div class="edit-grid">
-                        <label class="field">first name
+                        <label class="field">First name
                             <input type="text" name="first_name" required></label>
-                        <label class="field">last name
+                        <label class="field">Last name
                             <input type="text" name="last_name" required></label>
-                        <label class="field">username
+                        <label class="field">Username
                             <input type="text" name="username" placeholder="3-20 characters" maxlength="20" required></label>
                         <label class="field">Phone
-                            <input type="tel" name="phone" required></label>
-                        <label class="field wide">email
+                            <input type="tel" name="phone" maxlength="20"
+                                   pattern="\+?[0-9\s.\(\)\-]{10,20}"
+                                   title="10 to 15 digits. Spaces, dashes, dots and parentheses are allowed." required></label>
+                        <label class="field wide">Email
                             <input type="email" name="email" required></label>
+                        <label class="field wide">Confirm email
+                            <input type="email" name="confirm_email" autocomplete="off" required></label>
                         <label class="field">Temporary password
                             <input type="password" name="password" placeholder="8+ characters" autocomplete="new-password" required></label>
                         <label class="field">Role
@@ -677,7 +703,7 @@ function h($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
                     </div>
 
                     <fieldset>
-                        <legend>areas</legend>
+                        <legend>Areas</legend>
                         <?php if (empty($manageableAreas)): ?>
                             <span>You aren't assigned to an area yet, so you can't create accounts.</span>
                         <?php endif; ?>
@@ -731,6 +757,16 @@ function h($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
 
         [text, roleSel, areaSel].forEach(el => el.addEventListener('input', applyFilters));
         applyFilters();
+
+        // ----- Confirm email: warn right away if the two boxes differ (the server checks again) -----
+        document.querySelectorAll('input[name="confirm_email"]').forEach(confirmBox => {
+            const emailBox = confirmBox.closest('form').querySelector('input[name="email"]');
+            const check = () => confirmBox.setCustomValidity(
+                confirmBox.value.toLowerCase() === emailBox.value.toLowerCase() ? '' : "Email addresses don't match.");
+            emailBox.addEventListener('input', check);
+            confirmBox.addEventListener('input', check);
+            check();
+        });
 
         // ----- Edit popups -----
         // Open a user's popup
