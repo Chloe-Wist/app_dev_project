@@ -117,6 +117,10 @@ $creatableroles = $isOwner
     ? $roles
     : array_values(array_filter($roles, fn($r) => in_array($r['role_name'], Employee_roles, true)));
 
+// Used only when creating an account fails: keeps the Create form open and filled in
+$createError = '';
+$old         = [];
+
 // ---------- Handle form submissions (runs BEFORE the users are loaded) ----------
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
@@ -377,6 +381,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             fn($id) => in_array($id, $validAreaIds, true)
         ));
 
+        $created = false;   // becomes true only if the account is really created
+
+        // Remember what was typed (never the passwords) so a failed attempt can refill the form
+        $old = [
+            'first_name'    => $first,
+            'last_name'     => $last,
+            'username'      => $username,
+            'email'         => $email,
+            'confirm_email' => $confirmEmail,
+            'phone'         => $phone,
+            'role_id'       => $roleId,
+            'area_ids'      => array_values($areaIds),
+        ];
+
         if ($first === '' || $last === '' || $phone === '') {
             $message = "Please fill in every field.";
         }
@@ -392,8 +410,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         elseif (!valid_phone($phone)) {
             $message = "Please enter a valid phone number (10 to 15 digits).";
         }
-        elseif (strlen($password) < 8) {
-            $message = "Password must be at least 8 characters.";
+        elseif (strlen($password) < 8 || trim($password) === '') {
+            $message = "Password must be at least 8 characters and can't be only spaces.";
         }
         elseif (!in_array($roleId, $validRoleids, true)) {
             $message = "You can't create an account with that role.";
@@ -423,6 +441,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $stmt->close();
 
                 $conn->commit();
+                $created = true;
                 $message = "Account created for " . $username . ".";
             }
             catch (mysqli_sql_exception $e) {
@@ -434,13 +453,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
-    $_SESSION['flash'] = $message;
-    $redirect = basename($_SERVER['PHP_SELF']);
-    if (($_POST['tab'] ?? '') === 'deactivated') {
-        $redirect .= '?tab=deactivated';
+    if ($action === 'create_user' && !$created) {
+        // Creating failed: stay on this page with the form open and filled in, so nothing typed is lost
+        $createError = $message;
     }
-    header('Location: ' . $redirect);
-    exit;
+    else {
+        $_SESSION['flash'] = $message;
+        $redirect = basename($_SERVER['PHP_SELF']);
+        if (($_POST['tab'] ?? '') === 'deactivated') {
+            $redirect .= '?tab=deactivated';
+        }
+        header('Location: ' . $redirect);
+        exit;
+    }
 }
 
 $tab = (($_GET['tab'] ?? '') === 'deactivated') ? 'deactivated' : 'active';
@@ -671,33 +696,44 @@ function h($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
                 <?php endforeach; ?>
             </div>
 
-            <details>
+            <details id="createDetails"<?= $createError !== '' ? ' open' : '' ?>>
                 <summary>Create Account</summary>
                 <form method="POST" class="edit-dialog create-form">
                     <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_token']) ?>">
                     <input type="hidden" name="action" value="create_user">
 
+                    <?php if ($createError !== ''): ?>
+                        <p class="fail"><?= h($createError) ?></p>
+                    <?php endif; ?>
+
                     <div class="edit-grid">
                         <label class="field">First name
-                            <input type="text" name="first_name" required></label>
+                            <input type="text" name="first_name" value="<?= h($old['first_name'] ?? '') ?>" required></label>
                         <label class="field">Last name
-                            <input type="text" name="last_name" required></label>
+                            <input type="text" name="last_name" value="<?= h($old['last_name'] ?? '') ?>" required></label>
                         <label class="field">Username
-                            <input type="text" name="username" placeholder="3-20 characters" maxlength="20" required></label>
+                            <input type="text" name="username" value="<?= h($old['username'] ?? '') ?>" placeholder="3-20 characters" maxlength="20" required></label>
                         <label class="field">Phone
-                            <input type="tel" name="phone" maxlength="20"
+                            <input type="tel" name="phone" value="<?= h($old['phone'] ?? '') ?>" maxlength="20"
                                    pattern="\+?[0-9\s.\(\)\-]{10,20}"
                                    title="10 to 15 digits. Spaces, dashes, dots and parentheses are allowed." required></label>
                         <label class="field wide">Email
-                            <input type="email" name="email" required></label>
+                            <input type="email" name="email" value="<?= h($old['email'] ?? '') ?>" required></label>
                         <label class="field wide">Confirm email
-                            <input type="email" name="confirm_email" autocomplete="off" required></label>
+                            <input type="email" name="confirm_email" value="<?= h($old['confirm_email'] ?? '') ?>" autocomplete="off" required></label>
                         <label class="field">Temporary password
-                            <input type="password" name="password" placeholder="8+ characters" autocomplete="new-password" required></label>
+                            <input type="password" name="password" placeholder="8+ characters"
+                                   minlength="8" pattern=".*\S.*"
+                                   title="At least 8 characters, and not only spaces."
+                                   autocomplete="new-password" required>
+                            <small class="hint">At least 8 characters.</small></label>
                         <label class="field">Role
                             <select name="role_id" required>
                                 <?php foreach($creatableroles as $role): ?>
-                                    <option value="<?= (int) $role['role_id'] ?>"><?= h($role['role_name']) ?></option>
+                                    <option value="<?= (int) $role['role_id'] ?>"
+                                        <?= (int) ($old['role_id'] ?? 0) === (int) $role['role_id'] ? 'selected' : '' ?>>
+                                        <?= h($role['role_name']) ?>
+                                    </option>
                                 <?php endforeach; ?>
                             </select></label>
                     </div>
@@ -709,7 +745,8 @@ function h($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
                         <?php endif; ?>
                         <?php foreach($manageableAreas as $area): ?>
                             <label>
-                                <input type="checkbox" name="area_ids[]" value="<?= (int) $area['area_id'] ?>">
+                                <input type="checkbox" name="area_ids[]" value="<?= (int) $area['area_id'] ?>"
+                                    <?= in_array((int) $area['area_id'], $old['area_ids'] ?? [], true) ? 'checked' : '' ?>>
                                 <?= h($area['area_name']) ?>
                             </label>
                         <?php endforeach; ?>
@@ -758,6 +795,20 @@ function h($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
         [text, roleSel, areaSel].forEach(el => el.addEventListener('input', applyFilters));
         applyFilters();
 
+        // ----- Password: show the browser's own popup (like 'Please fill out this field') when it's invalid -----
+        // An empty box is left alone, so the normal 'Please fill out this field' still appears for required boxes.
+        document.querySelectorAll('input[name="password"], input[name="new_password"]').forEach(box => {
+            const checkPassword = () => {
+                const v = box.value;
+                box.setCustomValidity(
+                    (v !== '' && (v.length < 8 || v.trim() === ''))
+                        ? "Password must be at least 8 characters and can't be only spaces."
+                        : '');
+            };
+            box.addEventListener('input', checkPassword);
+            checkPassword();
+        });
+
         // ----- Confirm email: warn right away if the two boxes differ (the server checks again) -----
         document.querySelectorAll('input[name="confirm_email"]').forEach(confirmBox => {
             const emailBox = confirmBox.closest('form').querySelector('input[name="email"]');
@@ -767,6 +818,11 @@ function h($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
             confirmBox.addEventListener('input', check);
             check();
         });
+
+        <?php if ($createError !== ''): ?>
+        // A failed create keeps the form open: scroll down to it so the message is seen
+        document.getElementById('createDetails').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        <?php endif; ?>
 
         // ----- Edit popups -----
         // Open a user's popup
