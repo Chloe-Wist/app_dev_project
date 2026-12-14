@@ -418,8 +418,10 @@ else {
             <h3 class="event_name"><?=$e->name?></h3>
             <p class="description"><?=$e->description?></p>
             <p class="Date"><?=$e->start_datetime->format('m/d/Y')?></p>
-            <p class="Start-Time"><?=$e->start_datetime->format('h:i A')?></p>
-            <p class="End-Time"><?=$e->end_datetime->format('h:i A')?></p>
+            <p class="event-time">
+                <?=$e->start_datetime->format('g:i A')?> –
+                <?=$e->end_datetime->format('g:i A')?>
+            </p>
             <p class="Manager">Managed By: 
                 <?=$e->manager_id['first_name']." ".$e->manager_id['last_name']?>
             </p>
@@ -434,7 +436,7 @@ else {
                 foreach ($e->areas as $a) {
                     $s .= $a['area_name'].", ";
                 }
-                echo $s;
+                echo rtrim($s, ", ");
             ?></p>
             <div class="documents"> <?php
                 foreach($e->documents as $d) { 

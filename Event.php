@@ -232,7 +232,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
                 <h2>Description</h2>
                 <p>
-                    <?php echo htmlspecialchars($event["event_description"]); ?>
+                    <?php echo nl2br(htmlspecialchars($event["event_description"])); ?>
                 </p>
             </section>
 

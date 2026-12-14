@@ -70,14 +70,19 @@
     letter-spacing: -0.3px;
 }
 
+/* Limit event description preview to three lines */
 .description {
     color: #5b6678;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow: hidden;
 }
 
 /* Date and time row */
 .Date,
-.Start-Time,
-.End-Time {
+.event-time {
     display: inline-block;
     font-weight: 600;
     color: #315da8;
@@ -92,12 +97,6 @@
     margin-right: 6px;
     border-radius: 999px;
     background-color: #eaf2ff;
-}
-
-.Start-Time::after {
-    content: " \2013";
-    font-weight: 400;
-    color: #9ca3af;
 }
 
 /* Manager / client / location */
@@ -151,6 +150,7 @@
     font-size: 12px;
     font-weight: 600;
     color: #374151;
+    white-space: nowrap;
 }
 
 /* Action links on each card */

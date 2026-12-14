@@ -1,3 +1,11 @@
+/* Event page layout */
+.page main {
+    width: 100%;
+    max-width: 900px;
+    margin: 0 auto;
+    box-sizing: border-box;
+}
+
 /* Back to Events link */
 .back-link {
     display: inline-block;
